@@ -10,6 +10,10 @@
 	<string>app.librarian.mac</string>
 	<key>CFBundleExecutable</key>
 	<string>librarian-app</string>
+	<key>CFBundleIconFile</key>
+	<string>Librarian</string>
+	<key>CFBundleIconName</key>
+	<string>Librarian</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

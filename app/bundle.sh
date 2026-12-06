@@ -13,8 +13,17 @@ else
 fi
 app="$target/Librarian.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp app/Info.plist "$app/Contents/Info.plist"
+# The icon: macOS 26 and later draw it from Assets.car, earlier ones from Librarian.icns. Without
+# Assets.car, macOS 26 puts the small sizes in a grey tile. Assets.car is compiled from
+# Librarian.icon, on a Mac with Xcode 26 or later:
+#   xcrun actool app/icon/Librarian.icon --compile app/icon --app-icon Librarian --platform macosx \
+#     --target-device mac --minimum-deployment-target 11.0 --include-all-app-icons \
+#     --enable-on-demand-resources NO --development-region en --output-partial-info-plist /dev/null
+# It also writes a Librarian.icns there; put back the one in git, which has a simpler drawing
+# for 16 and 32 px.
+cp app/icon/Assets.car app/icon/Librarian.icns "$app/Contents/Resources/"
 cp "$built/librarian-app" "$built/librarian" "$app/Contents/MacOS/"
 # Signed for this Mac only. Another Mac will ask before opening it until it is signed with a
 # Developer ID and notarized.

@@ -1,0 +1,28 @@
+{
+  "fill" : {
+    "automatic-gradient" : "display-p3:0.88627,0.78824,0.62353,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "name" : "Shoji",
+          "image-name" : "shoji.png",
+          "glass" : false,
+          "hidden" : false
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
