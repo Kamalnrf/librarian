@@ -1,0 +1,2 @@
+// The app's icon. gpui shows icon 1 in the title bar and taskbar, and Explorer shows it for the file.
+1 ICON "librarian.ico"

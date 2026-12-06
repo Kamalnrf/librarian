@@ -47,11 +47,14 @@ Put any file in. Every version is kept, along with who added it. Your agents get
 | **Mac app**, Intel | [Librarian-macos-x64.dmg](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-macos-x64.dmg) |
 | **Linux app**, x64 | [AppImage](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-x64.AppImage) · [.deb](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-x64.deb) |
 | **Linux app**, arm64 | [AppImage](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-arm64.AppImage) · [.deb](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-arm64.deb) |
-| **Relay and CLI** only | [Linux x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-linux-x64.tar.gz) · [Linux arm64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-linux-arm64.tar.gz) · [macOS arm64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-macos-arm64.tar.gz) · [macOS x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-macos-x64.tar.gz) |
+| **Windows app**, x64 | [Installer](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-windows-x64-setup.exe) · [portable .zip](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-windows-x64-portable.zip) |
+| **Relay and CLI** only | [Linux x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-linux-x64.tar.gz) · [Linux arm64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-linux-arm64.tar.gz) · [macOS arm64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-macos-arm64.tar.gz) · [macOS x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-macos-x64.tar.gz) · [Windows x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-windows-x64.zip) |
 
 Open the DMG and drag Librarian to Applications. The app starts its own relay, and the `librarian` command is inside it at `Librarian.app/Contents/MacOS/librarian`. Until the app is notarized, macOS blocks it the first time it opens: go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-On Linux, make the AppImage executable and run it (`chmod +x Librarian-linux-x64.AppImage`), or install the .deb (`sudo apt install ./Librarian-linux-x64.deb`), which also adds the `librarian` command. The app needs Vulkan, which current desktop distributions have. Videos and songs open in your system's player instead of in the app.
+On Linux, make the AppImage executable and run it (`chmod +x Librarian-linux-x64.AppImage`), or install the .deb (`sudo apt install ./Librarian-linux-x64.deb`), which also adds the `librarian` command. The app needs Vulkan, which current desktop distributions have. Videos and songs open in your system's player instead of in the app, on Linux and Windows.
+
+On Windows, run the installer. It needs no administrator rights, adds Librarian to the Start menu, and puts `librarian` on your PATH. Until the installer is signed, SmartScreen warns the first time: click **More info → Run anyway**.
 
 On a server, unpack the tarball and run `./librarian serve`. It listens on http://127.0.0.1:7777 and keeps its data in `~/.librarian`.
 
@@ -168,7 +171,7 @@ cargo build && tests/relay-check.sh  # a real relay on an empty library, end to 
 ```
 src/      relay, HTTP API, CLI, MCP           (crate: librarian)
 canvas/   canvas rules with no window          (crate: librarian-canvas)
-app/      the Mac and Linux app, built on GPUI (crate: librarian-app)
+app/      the app for Mac, Linux, Windows; GPUI (crate: librarian-app)
 web/      the browser page the relay serves
 ```
 

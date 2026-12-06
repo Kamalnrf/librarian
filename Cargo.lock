@@ -3522,6 +3522,7 @@ version = "0.2.0"
 dependencies = [
  "axum",
  "clap",
+ "dirs 6.0.0",
  "futures-util",
  "hayro",
  "hex",
@@ -3546,6 +3547,7 @@ dependencies = [
  "core-foundation 0.10.0",
  "core-video",
  "dirs 6.0.0",
+ "embed-resource",
  "futures",
  "gpui",
  "librarian",

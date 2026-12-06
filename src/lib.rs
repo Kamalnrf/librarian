@@ -15,7 +15,7 @@ use std::{path::Path, sync::Arc};
 /// Opens the library in `data`, ready to be served on `port`.
 pub fn relay(data: &Path, port: u16, trust_host: Option<String>, owner: Option<String>) -> Result<api::App, String> {
     let lib = library::Library::open(data).map_err(|e| format!("Could not open the library in {}: {e}", data.display()))?;
-    let owner = owner.or_else(|| std::env::var("USER").ok()).unwrap_or_else(|| "You".into());
+    let owner = owner.or_else(|| std::env::var("USER").or_else(|_| std::env::var("USERNAME")).ok()).unwrap_or_else(|| "You".into());
     let cfg = api::Config { port, trust_host: trust_host.map(|host| host.to_ascii_lowercase()), owner };
     Ok(api::App { lib, cfg: Arc::new(cfg) })
 }

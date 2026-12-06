@@ -87,8 +87,8 @@ fn runtime() -> Result<tokio::runtime::Runtime, String> {
 }
 
 fn run(cli: Cli) -> Result<(), String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    let data = cli.data.unwrap_or_else(|| Path::new(&home).join(".librarian"));
+    let home = dirs::home_dir().unwrap_or_else(|| ".".into());
+    let data = cli.data.unwrap_or_else(|| home.join(".librarian"));
     let client = || Client::new(&cli.url, &data, cli.agent.clone());
 
     match cli.command {

@@ -1,4 +1,7 @@
-//! Librarian for the Mac: the library as a canvas, with the relay running inside the app.
+//! Librarian: the library as a canvas, with the relay running inside the app.
+
+// On Windows, a window app rather than one that opens a console beside its window.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod input;
 #[cfg_attr(not(target_os = "macos"), path = "player_elsewhere.rs")]
@@ -146,8 +149,8 @@ fn menus() -> Vec<Menu> {
 }
 
 fn main() {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    let data = std::env::var("LIBRARIAN_DATA").map(PathBuf::from).unwrap_or_else(|_| Path::new(&home).join(".librarian"));
+    let home = dirs::home_dir().unwrap_or_else(|| ".".into());
+    let data = std::env::var("LIBRARIAN_DATA").map(PathBuf::from).unwrap_or_else(|_| home.join(".librarian"));
     let port = std::env::var("LIBRARIAN_PORT").ok().and_then(|port| port.parse().ok()).unwrap_or(7777);
 
     let relay = connect(&data, port);

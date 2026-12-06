@@ -4,7 +4,7 @@
 use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
-    path::{Path, PathBuf},
+    path::PathBuf,
     rc::Rc,
     sync::{
         Arc, OnceLock,
@@ -84,12 +84,28 @@ fn on_screen(f: &Frame, w: f64, h: f64) -> bool {
     f.left + f.w > 0. && f.top + f.h > 0. && f.left < w && f.top < h
 }
 
-/// How far east of Greenwich this Mac's clock is, in seconds.
+/// This computer's offset from UTC as `date` prints it, such as +0530.
+#[cfg(not(windows))]
+fn clock_offset() -> String {
+    std::process::Command::new("date").arg("+%z").output().ok().and_then(|out| String::from_utf8(out.stdout).ok()).unwrap_or_default()
+}
+
+/// This computer's offset from UTC, such as +05:30, asked of PowerShell with no window shown.
+#[cfg(windows)]
+fn clock_offset() -> String {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let read = std::process::Command::new("powershell").args(["-NoProfile", "-Command", "(Get-Date).ToString('zzz')"]).creation_flags(CREATE_NO_WINDOW).output();
+    read.ok().and_then(|out| String::from_utf8(out.stdout).ok()).unwrap_or_default()
+}
+
+/// How far east of Greenwich this computer's clock is, in seconds.
 fn zone() -> i64 {
     static ZONE: OnceLock<i64> = OnceLock::new();
     *ZONE.get_or_init(|| {
-        let read = std::process::Command::new("date").arg("+%z").output().ok().and_then(|out| String::from_utf8(out.stdout).ok()).unwrap_or_default();
-        let read = read.trim();
+        let read = clock_offset();
+        // Windows writes it as +05:30.
+        let read = read.trim().replace(':', "");
         let (Some(sign), Some(hours), Some(minutes)) = (read.get(..1), read.get(1..3).and_then(|h| h.parse::<i64>().ok()), read.get(3..5).and_then(|m| m.parse::<i64>().ok())) else { return 0 };
         (hours * 3600 + minutes * 60) * if sign == "-" { -1 } else { 1 }
     })
@@ -442,7 +458,8 @@ impl Library {
                     client.download(id, head, &mut std::fs::File::create(&part).map_err(failed)?)?;
                     std::fs::rename(&part, &file).map_err(failed)?;
                 }
-                let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+                // Explorer opens a file in its app the way a double-click does.
+                let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
                 std::process::Command::new(opener).arg(&file).status().map_err(|e| format!("Could not run {opener}: {e}"))?;
                 Ok(())
             },
@@ -457,7 +474,7 @@ impl Library {
     fn save_copy(&mut self, cx: &mut Context<Self>) {
         let Some(viewer) = &self.viewer else { return };
         let (id, head, name) = (viewer.item.id, viewer.item.head, viewer.item.name.clone());
-        let downloads = Path::new(&std::env::var("HOME").unwrap_or_default()).join("Downloads");
+        let downloads = dirs::download_dir().unwrap_or_default();
         let chosen = cx.prompt_for_new_path(&downloads, Some(&name));
         let client = self.client.clone();
         cx.spawn(async move |this, cx| {

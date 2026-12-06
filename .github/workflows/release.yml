@@ -2,7 +2,9 @@
 #   Librarian-macos-arm64.dmg / .zip    the Mac app, Apple silicon
 #   Librarian-macos-x64.dmg / .zip      the Mac app, Intel
 #   Librarian-linux-<arch>.AppImage / .deb   the app for Linux, x64 and arm64
+#   Librarian-windows-x64-setup.exe / -portable.zip   the app for Windows
 #   librarian-<os>-<arch>.tar.gz        the relay and CLI alone, for servers and the terminal
+#   librarian-windows-x64.zip           the relay and CLI alone, for Windows
 # Asset names carry no version, so releases/latest/download/<name> always gets the newest.
 # Running it by hand (workflow_dispatch) builds everything as workflow artifacts and publishes nothing.
 #
@@ -110,9 +112,34 @@ jobs:
           name: linux-${{ matrix.arch }}
           path: dist/*
 
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      # Built here rather than cross-compiled: gpui compiles its DirectX shaders with Windows' fxc.
+      - name: Build the app and the CLI
+        run: cargo build --release -p librarian -p librarian-app
+      - name: Package
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p dist zip
+          cp target/release/librarian-app.exe target/release/librarian.exe zip/
+          (cd zip && 7z a -bso0 ../dist/Librarian-windows-x64-portable.zip librarian-app.exe librarian.exe)
+          (cd target/release && 7z a -bso0 ../../dist/librarian-windows-x64.zip librarian.exe)
+          # Inno Setup comes with the runner. Paths given to it are taken from the script's folder.
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q "-DVersion=$version" "-DSource=$(cygpath -w "$PWD/target/release")" "-DOut=$(cygpath -w "$PWD/dist")" app/windows/librarian.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/*
+
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [mac, linux]
+    needs: [mac, linux, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

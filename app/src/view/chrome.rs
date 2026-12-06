@@ -19,7 +19,7 @@ fn command() -> String {
     if std::env::var_os("APPIMAGE").is_some() {
         return "librarian".into();
     }
-    let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("librarian"))).filter(|path| path.is_file());
+    let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join(format!("librarian{}", std::env::consts::EXE_SUFFIX)))).filter(|path| path.is_file());
     match beside.map(|path| path.display().to_string()) {
         Some(path) if path.contains(' ') => format!("\"{path}\""),
         Some(path) => path,
