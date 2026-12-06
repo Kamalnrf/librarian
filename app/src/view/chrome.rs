@@ -15,6 +15,10 @@ pub(super) fn kbd(key: &str, th: &Theme) -> Div {
 
 /// The command line that comes inside the app, as it is typed in a shell.
 fn command() -> String {
+    // An AppImage runs from a folder that is gone once it quits, so its copy cannot be named.
+    if std::env::var_os("APPIMAGE").is_some() {
+        return "librarian".into();
+    }
     let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("librarian"))).filter(|path| path.is_file());
     match beside.map(|path| path.display().to_string()) {
         Some(path) if path.contains(' ') => format!("\"{path}\""),
@@ -133,7 +137,7 @@ impl Library {
                 .hover(|hint| hint.text_color(th.ink))
                 .whitespace_nowrap()
                 .child("Type to find or do anything")
-                .child(kbd("⌘K", th))
+                .child(kbd(if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl K" }, th))
                 .on_click(cx.listener(|this, _, window, cx| this.open_field("", window, cx)))
                 .into_any_element(),
         };

@@ -184,7 +184,7 @@ fn mine(library: &mut Library, n: u64) -> Option<&mut Viewer> {
 }
 
 fn cache() -> PathBuf {
-    Path::new(&std::env::var("HOME").unwrap_or_else(|_| "/tmp".into())).join("Library/Caches/Librarian/open")
+    dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("Librarian/open")
 }
 
 impl Viewer {
@@ -425,7 +425,7 @@ impl Library {
         }
     }
 
-    /// Opens the file in whatever this Mac opens such files with.
+    /// Opens the file in whatever this computer opens such files with.
     fn open_outside(&mut self, cx: &mut Context<Self>) {
         let Some(viewer) = &self.viewer else { return };
         let (id, head, name) = (viewer.item.id, viewer.item.head, viewer.item.name.clone());
@@ -442,7 +442,8 @@ impl Library {
                     client.download(id, head, &mut std::fs::File::create(&part).map_err(failed)?)?;
                     std::fs::rename(&part, &file).map_err(failed)?;
                 }
-                std::process::Command::new("open").arg(&file).status().map_err(failed)?;
+                let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+                std::process::Command::new(opener).arg(&file).status().map_err(|e| format!("Could not run {opener}: {e}"))?;
                 Ok(())
             },
             |this, reply, cx| {

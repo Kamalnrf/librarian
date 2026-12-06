@@ -1,6 +1,7 @@
 # Builds Librarian for download. A pushed tag such as v0.1.0 publishes a GitHub release with:
 #   Librarian-macos-arm64.dmg / .zip    the Mac app, Apple silicon
 #   Librarian-macos-x64.dmg / .zip      the Mac app, Intel
+#   Librarian-linux-<arch>.AppImage / .deb   the app for Linux, x64 and arm64
 #   librarian-<os>-<arch>.tar.gz        the relay and CLI alone, for servers and the terminal
 # Asset names carry no version, so releases/latest/download/<name> always gets the newest.
 # Running it by hand (workflow_dispatch) builds everything as workflow artifacts and publishes nothing.
@@ -87,18 +88,22 @@ jobs:
       matrix:
         include:
           - arch: x64
-            runner: ubuntu-latest
+            runner: ubuntu-22.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
+    # 22.04 has an older glibc than later releases, so what is built here runs on them too.
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-      - name: Build the relay and CLI
-        run: cargo build --release -p librarian
+      - name: Install what gpui builds against
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev libvulkan-dev libfontconfig-dev libfreetype-dev libasound2-dev
+      - name: Build the app as an AppImage and a .deb
+        run: sh app/linux/bundle.sh
       - name: Package
         run: |
           mkdir -p dist
+          cp target/dist/* dist/
           tar -czf dist/librarian-linux-${{ matrix.arch }}.tar.gz -C target/release librarian
       - uses: actions/upload-artifact@v4
         with:

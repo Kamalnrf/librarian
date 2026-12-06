@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Librarian
+Comment=A file library you and your agents share
+Exec=librarian-app
+Icon=librarian
+Terminal=false
+Categories=Utility;FileManager;
+StartupWMClass=librarian

@@ -1,6 +1,7 @@
 //! Librarian for the Mac: the library as a canvas, with the relay running inside the app.
 
 mod input;
+#[cfg_attr(not(target_os = "macos"), path = "player_elsewhere.rs")]
 mod player;
 mod theme;
 mod view;
@@ -77,6 +78,8 @@ fn open_window(relay: &Result<Client, String>, cx: &mut App) {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1120.), px(740.)), cx))),
         window_min_size: Some(size(px(760.), px(520.))),
         titlebar: Some(TitlebarOptions { title: Some("Librarian".into()), appears_transparent: true, traffic_light_position: Some(point(px(18.), px(19.))) }),
+        // On Linux, how the desktop matches the window to librarian.desktop and its icon.
+        app_id: Some("librarian".into()),
         ..Default::default()
     };
     let opened = match relay.clone() {
@@ -160,22 +163,43 @@ fn main() {
         }
     });
     app.run(move |cx: &mut App| {
+        // A Mac draws text in its own fonts. Elsewhere the app brings two: IBM Plex Sans, which gpui
+        // takes as the system font away from macOS, and DejaVu Sans Mono, Menlo's source, whose
+        // letters are as wide as Menlo's, so text is laid out the same.
+        #[cfg(not(target_os = "macos"))]
+        cx.text_system()
+            .add_fonts(
+                [
+                    include_bytes!("../fonts/IBMPlexSans-Regular.ttf").as_slice(),
+                    include_bytes!("../fonts/IBMPlexSans-Italic.ttf"),
+                    include_bytes!("../fonts/IBMPlexSans-Medium.ttf"),
+                    include_bytes!("../fonts/IBMPlexSans-SemiBold.ttf"),
+                    include_bytes!("../fonts/IBMPlexSans-Bold.ttf"),
+                    include_bytes!("../fonts/IBMPlexSans-BoldItalic.ttf"),
+                    include_bytes!("../fonts/DejaVuSansMono.ttf"),
+                    include_bytes!("../fonts/DejaVuSansMono-Bold.ttf"),
+                ]
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+            )
+            .expect("the bundled fonts load");
         input::bind_keys(cx);
         cx.bind_keys([
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("cmd-w", CloseWindow, None),
-            KeyBinding::new("cmd-o", AddFiles, None),
-            KeyBinding::new("cmd-shift-n", NewFolder, None),
-            KeyBinding::new("cmd-k", Ask, None),
-            KeyBinding::new("cmd-f", Ask, None),
-            KeyBinding::new("cmd-0", SeeAll, None),
-            KeyBinding::new("cmd-=", ZoomIn, None),
-            KeyBinding::new("cmd-+", ZoomIn, None),
-            KeyBinding::new("cmd--", ZoomOut, None),
-            KeyBinding::new("cmd-shift-t", Tidy, None),
-            KeyBinding::new("cmd-up", GoUp, None),
-            KeyBinding::new("cmd-shift-d", ShowDeleted, None),
-            KeyBinding::new("cmd-backspace", DeleteSelected, None),
+            KeyBinding::new("secondary-q", Quit, None),
+            KeyBinding::new("secondary-w", CloseWindow, None),
+            KeyBinding::new("secondary-o", AddFiles, None),
+            KeyBinding::new("secondary-shift-n", NewFolder, None),
+            KeyBinding::new("secondary-k", Ask, None),
+            KeyBinding::new("secondary-f", Ask, None),
+            KeyBinding::new("secondary-0", SeeAll, None),
+            KeyBinding::new("secondary-=", ZoomIn, None),
+            KeyBinding::new("secondary-+", ZoomIn, None),
+            KeyBinding::new("secondary--", ZoomOut, None),
+            KeyBinding::new("secondary-shift-t", Tidy, None),
+            KeyBinding::new("secondary-up", GoUp, None),
+            KeyBinding::new("secondary-shift-d", ShowDeleted, None),
+            KeyBinding::new("secondary-backspace", DeleteSelected, None),
             KeyBinding::new("escape", Dismiss, None),
         ]);
         cx.set_menus(menus());

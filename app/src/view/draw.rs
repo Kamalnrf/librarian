@@ -17,8 +17,11 @@ use librarian_canvas::{
 
 use crate::theme::Theme;
 
+#[cfg(target_os = "macos")]
 pub const MONO: &str = "Menlo";
-/// How wide a Menlo character is for its size.
+#[cfg(not(target_os = "macos"))]
+pub const MONO: &str = "DejaVu Sans Mono";
+/// How wide a Menlo or DejaVu Sans Mono character is for its size.
 const MONO_ADVANCE: f32 = 0.602;
 
 /// The picture the relay drew for a version of a file, or that it could not draw one.

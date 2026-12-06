@@ -9,7 +9,7 @@ Put any file in. Every version is kept, along with who added it. Your agents get
 ```
    you                         your agents
  ┌───────────┐   ┌────────────────────────────────────────┐
- │  Mac app  │   │  Claude, Amp, scripts …                │
+ │  the app  │   │  Claude, Amp, scripts …                │
  │  browser  │   │  librarian CLI · MCP (stdio or HTTP)   │
  └─────┬─────┘   └───────────────────┬────────────────────┘
        │                             │
@@ -45,9 +45,13 @@ Put any file in. Every version is kept, along with who added it. Your agents get
 | --- | --- |
 | **Mac app**, Apple silicon | [Librarian-macos-arm64.dmg](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-macos-arm64.dmg) |
 | **Mac app**, Intel | [Librarian-macos-x64.dmg](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-macos-x64.dmg) |
+| **Linux app**, x64 | [AppImage](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-x64.AppImage) · [.deb](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-x64.deb) |
+| **Linux app**, arm64 | [AppImage](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-arm64.AppImage) · [.deb](https://github.com/kamalnrf/librarian/releases/latest/download/Librarian-linux-arm64.deb) |
 | **Relay and CLI** only | [Linux x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-linux-x64.tar.gz) · [Linux arm64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-linux-arm64.tar.gz) · [macOS arm64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-macos-arm64.tar.gz) · [macOS x64](https://github.com/kamalnrf/librarian/releases/latest/download/librarian-macos-x64.tar.gz) |
 
 Open the DMG and drag Librarian to Applications. The app starts its own relay, and the `librarian` command is inside it at `Librarian.app/Contents/MacOS/librarian`. Until the app is notarized, macOS blocks it the first time it opens: go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+On Linux, make the AppImage executable and run it (`chmod +x Librarian-linux-x64.AppImage`), or install the .deb (`sudo apt install ./Librarian-linux-x64.deb`), which also adds the `librarian` command. The app needs Vulkan, which current desktop distributions have. Videos and songs open in your system's player instead of in the app.
 
 On a server, unpack the tarball and run `./librarian serve`. It listens on http://127.0.0.1:7777 and keeps its data in `~/.librarian`.
 
@@ -154,6 +158,7 @@ The relay listens on `127.0.0.1` only. Each request needs the key from the data 
 ```sh
 cargo build                          # relay and CLI, any platform
 sh app/bundle.sh [--dev]             # Mac app → target/Librarian.app (macOS only)
+sh app/linux/bundle.sh               # Linux app → target/dist/*.AppImage, *.deb
 git tag v0.1.0 && git push --tags    # CI builds and publishes a release (.github/workflows/release.yml)
 
 cargo test -p librarian-canvas       # canvas rules: layout, springs, text
@@ -163,10 +168,10 @@ cargo build && tests/relay-check.sh  # a real relay on an empty library, end to 
 ```
 src/      relay, HTTP API, CLI, MCP           (crate: librarian)
 canvas/   canvas rules with no window          (crate: librarian-canvas)
-app/      the Mac app, built on GPUI           (crate: librarian-app)
+app/      the Mac and Linux app, built on GPUI (crate: librarian-app)
 web/      the browser page the relay serves
 ```
 
-`librarian-canvas` is tested against `web/index.html`, so the web page and the Mac app lay a library out the same way.
+`librarian-canvas` is tested against `web/index.html`, so the web page and the app lay a library out the same way.
 
 </details>

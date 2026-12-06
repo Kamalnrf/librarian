@@ -1,6 +1,6 @@
 [package]
 name = "librarian"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 # The desktop app needs macOS, so a plain `cargo build` builds the relay only.
@@ -8,6 +8,10 @@ edition = "2024"
 [workspace]
 members = [".", "app", "canvas"]
 default-members = ["."]
+
+# gpui's HTTP client pulls in xattr 0.2.3, which no longer builds on Linux; this copy has the fix.
+[patch.crates-io]
+xattr = { path = "vendor/xattr" }
 
 [dependencies]
 axum = "0.8.9"

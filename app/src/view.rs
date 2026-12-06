@@ -314,7 +314,7 @@ fn upload(client: &Client, paths: Vec<PathBuf>, into: i64, into_path: &str, at: 
 }
 
 fn seen_file() -> Option<PathBuf> {
-    std::env::var("HOME").ok().map(|home| Path::new(&home).join("Library/Application Support/Librarian/seen.json"))
+    dirs::config_dir().map(|config| config.join("Librarian/seen.json"))
 }
 
 /// Whether this Mac is set to reduce motion. When the setting cannot be read, things move.
