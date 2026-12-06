@@ -11,10 +11,15 @@ else
 	cargo build --release -p librarian -p librarian-app
 	built="$target/release"
 fi
+# With CARGO_BUILD_TARGET set, such as x86_64-apple-darwin, cargo puts the build under its name.
+[ -n "$CARGO_BUILD_TARGET" ] && built="$target/$CARGO_BUILD_TARGET/${built##*/}"
 app="$target/Librarian.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp app/Info.plist "$app/Contents/Info.plist"
+# The app shows the version in Cargo.toml.
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 # The icon: macOS 26 and later draw it from Assets.car, earlier ones from Librarian.icns. Without
 # Assets.car, macOS 26 puts the small sizes in a grey tile. Assets.car is compiled from
 # Librarian.icon, on a Mac with Xcode 26 or later:
