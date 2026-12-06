@@ -1,0 +1,37 @@
+[package]
+name = "librarian"
+version = "0.1.0"
+edition = "2024"
+
+# The desktop app needs macOS, so a plain `cargo build` builds the relay only.
+# Build the app with `cargo build -p librarian-app`.
+[workspace]
+members = [".", "app", "canvas"]
+default-members = ["."]
+
+[dependencies]
+axum = "0.8.9"
+clap = { version = "4.6.8", features = ["derive", "env"] }
+futures-util = "0.3.34"
+hayro = "0.9.0"
+hex = "0.4.3"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "tiff"] }
+mime_guess = "2.0.5"
+pdf-extract = "0.12.1"
+rmcp = { version = "3.11.0", features = ["server", "transport-io", "transport-streamable-http-server", "macros"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "signal", "io-std", "process", "fs", "net"] }
+ureq = { version = "3.5.2", features = ["json"] }
+
+# Image and PDF decoding is too slow unoptimized to judge the app by, so dependencies are always optimized.
+[profile.dev]
+opt-level = 1
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 3

@@ -1,0 +1,2473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Librarian</title>
+<style>
+	:root {
+		color-scheme: light dark;
+		--paper: #f1f1ee; --page: #fff; --ink: #1b1b1d; --text: #4b4b50; --dim: #85858a; --faint: #b9b9bd; --line: #e4e4e0;
+		--accent: #0a6cff; --bad: #c9342a; --shade: 0 0 0; --edge: 0 0 0 / 0.06; --bar: rgb(0 0 0 / 0.13);
+		--tint: rgb(0 0 0 / 0.05); --tint2: rgb(0 0 0 / 0.075); --float: #fff; --veil: rgb(241 241 238 / 0.985); --dimmed: rgb(241 241 238 / 0.62);
+		--card: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06), 0 14px 28px -18px rgb(0 0 0 / 0.28);
+		--card-up: 0 0 0 1px rgb(0 0 0 / 0.09), 0 2px 5px rgb(0 0 0 / 0.07), 0 22px 36px -18px rgb(0 0 0 / 0.36);
+		--pop: 0 0 0 1px rgb(0 0 0 / 0.09), 0 4px 12px -6px rgb(0 0 0 / 0.2);
+		--hl-s: #a04f24; --hl-n: #2f6a9e; --hl-k: #2c7069;
+		--mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+		--sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+		--ease: cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--paper: #151516; --page: #232325; --ink: #ededee; --text: #b9b9be; --dim: #8b8b91; --faint: #55555a; --line: #303033;
+			--accent: #4b9bff; --bad: #ff8073; --edge: 255 255 255 / 0.07; --bar: rgb(255 255 255 / 0.16);
+			--tint: rgb(255 255 255 / 0.055); --tint2: rgb(255 255 255 / 0.085); --float: #2a2a2d; --veil: rgb(21 21 22 / 0.985); --dimmed: rgb(21 21 22 / 0.6);
+			--card: 0 0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.3), 0 14px 28px -16px rgb(0 0 0 / 0.7);
+			--card-up: 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 5px rgb(0 0 0 / 0.3), 0 22px 36px -16px rgb(0 0 0 / 0.8);
+			--pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 14px -6px rgb(0 0 0 / 0.6);
+			--hl-s: #e0a57e; --hl-n: #8fc1ea; --hl-k: #86cfc6;
+		}
+	}
+	* { box-sizing: border-box; }
+	html, body { height: 100%; }
+	body {
+		margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--paper); color: var(--ink);
+		font: 13px/1.4 var(--sans); -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none;
+	}
+	button, input { font: inherit; color: inherit; }
+	button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+	a { color: inherit; }
+	:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	[hidden] { display: none !important; }
+	.kbd { font: 11px/16px var(--sans); border-radius: 4px; padding: 0 5px; background: rgb(var(--shade) / 0.06); color: var(--text); white-space: nowrap; }
+	@media (prefers-color-scheme: dark) { .kbd { background: rgb(255 255 255 / 0.1); } }
+
+	/* The wall: one field of cards that is moved and scaled as a whole. */
+	#wall { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+
+	/* A card is the file's preview and, under it, its name. */
+	.card { position: absolute; left: 0; top: 0; width: 240px; outline: none; cursor: pointer; will-change: transform, opacity; }
+	.lift { transition: transform 0.22s var(--ease); }
+	.pv { position: relative; height: var(--ph, 180px); overflow: hidden; background: var(--page); border-radius: 10px; box-shadow: var(--card); transition: box-shadow 0.22s var(--ease), background-color 0.2s; }
+	.pv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(var(--edge)); pointer-events: none; }
+	.pv > img, .pv > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+	@media (hover: hover) {
+		body:not(.dragging) .card:hover .lift { transform: translateY(-2px); }
+		body:not(.dragging) .card:hover .pv { box-shadow: var(--card-up); }
+	}
+	.card.ready .lift { transform: scale(1.03); }
+	.card.ready .pv { box-shadow: var(--card-up); }
+	.card:focus-visible .pv, .card.target .pv { outline: 2px solid var(--accent); outline-offset: 3px; }
+	.cap { display: flex; align-items: baseline; gap: 6px; height: 30px; padding: 8px 2px 0; font-size: 13px; line-height: 18px; color: var(--text); transition: opacity 0.18s; }
+	.cap .nm, .cap .ct { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cap .nm { min-width: 0; }
+	.cap .ct { flex: none; max-width: 60%; color: var(--dim); }
+	.cap input { flex: 1; min-width: 0; height: 20px; margin: -1px -4px; padding: 0 4px; border: 0; border-radius: 4px; background: var(--page); color: var(--ink); outline: 2px solid var(--accent); -webkit-user-select: text; user-select: text; }
+	/* What an agent added and you have not opened yet. */
+	.new .nm::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+	/* Names are left out when they would be too small to read. */
+	body.far .cap { opacity: 0; }
+	body.far .sh { visibility: hidden; }
+	.play { position: absolute; left: 10px; bottom: 10px; width: 0; height: 0; border: 7px solid transparent; border-left: 11px solid #fff; border-right: 0; filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.6)); }
+	.doc { position: absolute; inset: 0; padding: 14px 15px 0; overflow: hidden; color: var(--ink); }
+	.doc::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(transparent, var(--page)); }
+	.mini { width: 200%; transform: scale(0.5); transform-origin: 0 0; }
+	.mini pre { margin: 0; font: 11.5px/1.55 var(--mono); white-space: pre; }
+	.mini .txt { white-space: pre-wrap; font-size: 12.5px; }
+	.mini .md { font-size: 14px; max-width: none; margin: 0; }
+	.slab { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--dim); font-size: 12px; }
+	.slab b { font: 600 22px/1 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); }
+	.gone .pv > *:not(.restore) { opacity: 0.45; }
+	.restore { position: absolute; left: 8px; top: 8px; z-index: 1; font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); }
+
+	/* What is being dragged follows the pointer on its own layer. */
+	#ghost { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; will-change: transform; }
+	#ghost .pv { box-shadow: 0 0 0 1px rgb(var(--shade) / 0.1), 0 30px 50px -22px rgb(0 0 0 / 0.5); }
+	#ghost .k-folder .pv { box-shadow: none; background: var(--tint2); }
+	#ghost .say { position: absolute; left: 0; top: calc(100% + 8px); white-space: nowrap; font-size: 12px; line-height: 18px; padding: 2px 10px; border-radius: 99px; background: var(--accent); color: #fff; }
+	body.dragging, body.dragging .card { cursor: grabbing; }
+
+	/* Where you are. It is there only while a folder is open, and each part of it takes what is dropped on it. */
+	#path { position: fixed; left: 14px; top: 14px; z-index: 8; display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 28px); height: 32px; padding: 0 5px; border-radius: 99px; background: var(--float); box-shadow: var(--pop); color: var(--dim); white-space: nowrap; transition: opacity 0.18s, transform 0.22s var(--ease); }
+	#path.off { opacity: 0; transform: translateY(-5px); pointer-events: none; }
+	.crumb { flex: 0 1 auto; min-width: 0; padding: 3px 8px; border-radius: 99px; overflow: hidden; text-overflow: ellipsis; }
+	button.crumb:hover { background: var(--tint); color: var(--ink); }
+	.crumb[aria-current] { flex: none; max-width: 60vw; color: var(--ink); font-weight: 500; }
+	.crumb.target { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+	.sl { flex: none; opacity: 0.55; }
+
+	/* The one line at the bottom: how to begin, or what is happening. */
+	#hint, #note { position: fixed; left: 50%; bottom: 14px; translate: -50% 0; z-index: 8; max-width: calc(100vw - 28px); height: 30px; padding: 0 12px; border-radius: 99px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#hint { color: var(--dim); background: color-mix(in srgb, var(--paper) 82%, transparent); transition: opacity 0.2s, color 0.15s; }
+	#hint .kbd { margin-left: 8px; }
+	#hint:hover { color: var(--ink); }
+	#hint.off, body.viewing #hint, body.asking #hint { opacity: 0; pointer-events: none; }
+	#note { color: var(--ink); background: var(--float); box-shadow: var(--pop); }
+	body.viewing #note { display: none; }
+	@media (hover: none) { #hint { height: 38px; padding: 0 18px; line-height: 38px; background: var(--float); box-shadow: var(--pop); color: var(--text); } }
+
+	/* The field. It finds files, goes to folders and runs commands. */
+	#dim { position: fixed; inset: 0; z-index: 19; background: var(--dimmed); animation: fade 0.16s; }
+	#pal { position: fixed; left: 50%; top: min(18vh, 150px); z-index: 20; width: min(560px, calc(100vw - 24px)); translate: -50% 0; overflow: hidden; border-radius: 14px; background: var(--float); box-shadow: 0 0 0 1px rgb(var(--shade) / 0.1), 0 30px 70px -30px rgb(0 0 0 / 0.5); font-size: 14px; animation: drop 0.18s var(--ease); -webkit-user-select: none; user-select: none; }
+	#q { display: block; width: 100%; height: 52px; padding: 0 18px; border: 0; outline: 0; background: none; font-size: 16px; color: var(--ink); -webkit-user-select: text; user-select: text; }
+	#q::placeholder { color: var(--dim); }
+	#rows { max-height: min(62vh, 548px); overflow: auto; padding: 6px; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+	.grp { padding: 8px 12px 4px; font-size: 12px; color: var(--dim); }
+	.prow { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; padding: 5px 12px; border-radius: 8px; color: var(--ink); scroll-margin: 6px; }
+	.prow[aria-selected='true'] { background: var(--tint); }
+	.pi { flex: none; width: 26px; height: 26px; border-radius: 5px; overflow: hidden; background: var(--page); box-shadow: 0 0 0 1px rgb(var(--shade) / 0.12); }
+	.pi img { display: block; width: 100%; height: 100%; object-fit: cover; }
+	.pi.folder { background: var(--tint2); border-radius: 8px; box-shadow: none; }
+	.pi.lines { background: linear-gradient(var(--bar), var(--bar)) 6px 7px / 14px 2px no-repeat, linear-gradient(var(--bar), var(--bar)) 6px 12px / 11px 2px no-repeat, linear-gradient(var(--bar), var(--bar)) 6px 17px / 13px 2px no-repeat, var(--page); }
+	.pt { flex: 1; min-width: 0; display: grid; }
+	.pn, .ps, .pw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.pn i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+	.ps { font-size: 12.5px; color: var(--dim); }
+	.ps b { font-weight: 500; color: var(--text); }
+	.pw { flex: none; max-width: 42%; font-size: 12.5px; color: var(--dim); }
+	.pnone { margin: 0; padding: 16px 12px 18px; color: var(--dim); }
+	#foot { display: flex; justify-content: space-between; gap: 16px; padding: 9px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); white-space: nowrap; }
+	#foot .keys { display: flex; gap: 14px; }
+	#foot .keys span { display: flex; gap: 5px; align-items: center; }
+	#foot .kbd + .kbd { margin-left: -2px; }
+	@media (hover: none), (max-width: 519px) { #foot .keys { display: none; } }
+	@keyframes fade { from { opacity: 0; } }
+	@keyframes drop { from { opacity: 0; transform: translateY(-8px) scale(0.985); } }
+
+	#progress { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 40; }
+	#progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+	#toast { position: fixed; left: 50%; bottom: 54px; translate: -50% 0; z-index: 50; display: flex; gap: 16px; align-items: center; max-width: min(92vw, 560px); padding: 9px 16px; border-radius: 12px; background: var(--ink); color: var(--paper); box-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.5); }
+	#toast button { flex: none; font-weight: 600; }
+
+	/* An open file: the preview grows out of its card, with what is known about it beside it. */
+	#veil { position: fixed; inset: 0; z-index: 10; background: var(--veil); opacity: 0; pointer-events: none; }
+	body.viewing #veil { pointer-events: auto; }
+	#viewer { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+	#stage, #info { position: absolute; pointer-events: auto; }
+	#stage { background: var(--page); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08), 0 40px 90px -40px rgb(0 0 0 / 0.55); transform-origin: 50% 50%; will-change: left, top, width, height; }
+	#page { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+	#poster { position: absolute; left: 0; top: 0; width: 240px; transform-origin: 0 0; pointer-events: none; }
+	#poster .pv { border-radius: 0; box-shadow: none; }
+	#poster .pv::after { display: none; }
+	#info { padding: 2px 10px 2px 26px; overflow: auto; display: flex; flex-direction: column; color: var(--text); scrollbar-width: none; }
+	#info .bar { display: flex; align-items: center; gap: 8px; }
+	#info .x { flex: none; width: 28px; height: 28px; margin-right: -6px; outline-offset: -2px; border-radius: 50%; text-align: center; color: var(--dim); }
+	#info .x:hover { background: var(--tint); color: var(--ink); }
+	.title { flex: 1; min-width: 0; border: 0; border-radius: 5px; background: none; margin: 0 -5px; padding: 2px 5px; font: 600 17px/1.3 var(--sans); color: var(--ink); -webkit-user-select: text; user-select: text; text-overflow: ellipsis; }
+	.title:hover { background: var(--tint); }
+	.title:focus { outline: 2px solid var(--accent); background: var(--page); }
+	.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 12px 0 14px; }
+	.facts dt { color: var(--dim); }
+	.facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.copy { display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-height: 32px; margin: 0 -8px; padding: 4px 8px; border-radius: 8px; background: var(--tint); }
+	.copy:hover { background: var(--tint2); }
+	.copy code { flex: 1; min-width: 0; font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+	.copy span { flex: none; color: var(--dim); }
+	.acts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; }
+	.acts a, .acts button, .ver a, .ver button { text-decoration: none; color: var(--accent); }
+	.acts a:hover, .acts button:hover, .ver a:hover, .ver button:hover { text-decoration: underline; text-underline-offset: 3px; }
+	.acts .bad { color: var(--bad); }
+	.sec { margin: 20px 0 5px; color: var(--dim); }
+	.ver { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; }
+	.ver span { margin-right: auto; text-wrap: pretty; }
+	.ver a, .ver button { flex: none; }
+	.steps { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 14px; color: var(--dim); }
+	.steps button { padding: 6px 2px; }
+	.full { display: block; width: 100%; height: 100%; object-fit: contain; background: center / contain no-repeat; }
+	video.full { background: #000; }
+	.scroll { position: absolute; inset: 0; overflow: auto; outline: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+	.sel { -webkit-user-select: text; user-select: text; cursor: auto; }
+	.scroll.md, .scroll.text { padding: clamp(24px, 6%, 64px) clamp(20px, 8%, 72px); }
+	.scroll.table, .scroll.code { padding: 0 22px 22px; }
+	.scroll.code { padding-top: 20px; }
+	.scroll.pdf { padding: calc(18px * var(--q, 1)); background: color-mix(in srgb, var(--paper) 70%, var(--ink) 8%); display: grid; gap: 14px; align-content: start; }
+	.pg { background: #fff; box-shadow: 0 2px 10px -4px rgb(0 0 0 / 0.5); }
+	.pg img { display: block; width: 100%; height: 100%; }
+	.big { gap: 14px; }
+	.big b { font-size: 40px; }
+	.btn { padding: 5px 14px; border-radius: 99px; background: var(--ink); color: var(--paper); text-decoration: none; font-weight: 500; }
+	.cut { color: var(--dim); font: 12px/1.5 var(--sans); margin: 18px 0 0; }
+	.swap > * { animation: fade 0.22s var(--ease); }
+
+	/* Files drawn as what they are. */
+	.md { max-width: 68ch; margin: 0 auto; font: 15px/1.65 var(--sans); color: var(--ink); }
+	.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; margin: 1.6em 0 0.5em; }
+	.md h1 { font-size: 1.8em; } .md h2 { font-size: 1.35em; } .md h3 { font-size: 1.12em; } .md h4, .md h5, .md h6 { font-size: 1em; }
+	.md > :first-child { margin-top: 0; }
+	.md p, .md ul, .md ol, .md blockquote, .md pre, .md table { margin: 0 0 1em; }
+	.md ul, .md ol { padding-left: 1.4em; } .md li { margin: 0.2em 0; } .md li > ul, .md li > ol { margin: 0.2em 0 0; }
+	.md li.tl { list-style: none; margin-left: -1.4em; }
+	.task { display: inline-block; width: 0.82em; height: 0.82em; margin-right: 0.6em; border: 1.5px solid var(--dim); border-radius: 3px; vertical-align: -0.06em; }
+	.task.done { background: var(--accent); border-color: var(--accent); }
+	.md code { font: 0.86em var(--mono); padding: 0.1em 0.35em; border-radius: 4px; background: rgb(var(--shade) / 0.06); }
+	.md pre { padding: 12px 14px; overflow: auto; border-radius: 8px; font: 12.5px/1.6 var(--mono); white-space: pre; background: var(--tint); }
+	.md blockquote { margin-left: 0; padding-left: 14px; border-left: 2px solid var(--line); color: var(--dim); }
+	.md table { border-collapse: collapse; font-size: 0.92em; }
+	.md th, .md td { padding: 5px 16px 5px 0; text-align: left; border-bottom: 1px solid var(--line); }
+	.md th { font-weight: 600; border-bottom-color: var(--faint); }
+	.md a { color: var(--accent); text-underline-offset: 3px; }
+	.md hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+	.md img.fig { display: block; max-width: 100%; height: auto; margin: 0.4em 0 1em; border-radius: 6px; }
+	.md a[data-open] { text-decoration-style: dotted; }
+	.imgref { font: 0.8em var(--mono); padding: 1px 6px; border: 1px dashed var(--faint); border-radius: 4px; color: var(--dim); }
+	pre i { font-style: normal; }
+	i.c { color: var(--dim); font-style: italic; } i.s { color: var(--hl-s); } i.n { color: var(--hl-n); } i.w { color: var(--accent); } i.k { color: var(--hl-k); }
+	.grid { border-collapse: separate; border-spacing: 0; min-width: 100%; font: 12px/1.4 var(--mono); }
+	.grid th, .grid td { padding: 5px 16px 5px 0; white-space: nowrap; max-width: 38ch; overflow: hidden; text-overflow: ellipsis; text-align: left; border-bottom: 1px solid var(--line); }
+	.grid th { position: sticky; top: 0; padding-top: 18px; font-weight: 600; background: var(--page); border-bottom-color: var(--faint); }
+	.grid .rn { width: 1%; padding-right: 14px; color: var(--faint); text-align: right; -webkit-user-select: none; user-select: none; }
+	.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+	.grid .num + :not(.num) { padding-left: 14px; }
+	.mini .grid th { position: static; padding-top: 5px; }
+	.codeview { display: grid; grid-template-columns: auto 1fr; font: 12.5px/1.6 var(--mono); }
+	.codeview pre { margin: 0; white-space: pre; tab-size: 4; }
+	.gut { padding-right: 18px; color: var(--faint); text-align: right; -webkit-user-select: none; user-select: none; }
+	pre.txt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); }
+
+	dialog { border: 0; border-radius: 16px; padding: 22px 24px; max-width: min(92vw, 560px); background: var(--float); color: var(--ink); font-size: 14px; line-height: 1.5; box-shadow: 0 0 0 1px rgb(var(--shade) / 0.1), 0 40px 90px -30px rgb(0 0 0 / 0.6); -webkit-user-select: text; user-select: text; }
+	dialog::backdrop { background: var(--dimmed); }
+	dialog h2 { margin: 0 0 10px; font: 600 18px/1.3 var(--sans); }
+	dialog pre { padding: 10px 12px; overflow: auto; border-radius: 8px; font: 12.5px/1.6 var(--mono); background: var(--tint); }
+	dialog code { font: 0.9em var(--mono); }
+
+	/* Boards: the library's fills the window, and a folder opens on it, where its card is. */
+	.board.pan { cursor: grabbing; }
+	.field { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+	.none { position: absolute; inset: 0; margin: auto; height: 4em; text-align: center; color: var(--dim); font: 15px/1.5 var(--sans); padding: 0 24px; pointer-events: none; }
+	.board.dropping::after { content: 'Drop to add here'; position: absolute; inset: 10px; display: grid; place-content: end center; padding-bottom: 22px; border: 1.5px dashed var(--accent); border-radius: 18px; color: var(--accent); pointer-events: none; }
+	.card.opened .pv { visibility: hidden; }
+	.card.opened:focus-visible .pv { outline: 0; }
+
+	/* A folder is a clearing on the board. Its card shows what is in it from far away. */
+	.k-folder .pv { background: var(--tint); border-radius: 20px; box-shadow: none; }
+	.k-folder .pv::after { display: none; }
+	@media (hover: hover) {
+		body:not(.dragging) .k-folder:hover .lift { transform: none; }
+		body:not(.dragging) .k-folder:hover .pv { background: var(--tint2); box-shadow: none; }
+	}
+	.k-folder.ready .pv { box-shadow: none; background: var(--tint2); }
+	.k-folder.target .pv { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+	.k-folder.opened .cap { opacity: 0; }
+	.mb { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+	.t { position: absolute; display: block; width: 240px; overflow: hidden; border-radius: 10px; background: var(--page); box-shadow: 0 0 0 2px rgb(var(--shade) / 0.09), 0 6px 14px -6px rgb(0 0 0 / 0.25); }
+	.t > img { display: block; width: 100%; object-fit: cover; }
+	.t-md, .t-text, .t-code, .t-table { background: repeating-linear-gradient(transparent 0 30px, var(--bar) 30px 38px) 26px 30px / 62% 55% no-repeat, var(--page); }
+	.t-folder { background: var(--tint2); border-radius: 20px; box-shadow: none; }
+
+	/* An open folder. It is on the board its card is on, so it is drawn at that board's size and
+	   moves with it. A folder open inside it is on its board in turn, a shade deeper. Its name
+	   sits above its corner, outside it, at a size that stays readable. */
+	.sheet { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--tint); }
+	.sheet.live { pointer-events: auto; }
+	.frame { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; contain: layout paint; }
+	.sh { position: absolute; left: 6px; bottom: 100%; display: flex; align-items: baseline; gap: 7px; height: 25px; line-height: 18px; white-space: nowrap; transform-origin: 0 100%; opacity: calc(var(--p, 0) * 2 - 1); pointer-events: none; }
+	.sheet.live > .sh > input { pointer-events: auto; }
+	.sheet .cap { opacity: calc(var(--p, 1) * 3 - 1.4); transition: none; }
+	.sname { min-width: 3ch; max-width: 46ch; field-sizing: content; height: 20px; margin: 0 -4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--ink); font-weight: 500; -webkit-user-select: text; user-select: text; }
+	.sname:hover { background: var(--tint); }
+	.sname:focus { outline: 2px solid var(--accent); background: var(--page); }
+	.sh .ct { color: var(--dim); }
+
+	@media (max-width: 759px) {
+		#path { left: 10px; top: 10px; max-width: calc(100vw - 20px); }
+		#pal { top: 12px; }
+		#info { padding: 6px 10px; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		#pal, #dim, .swap > * { animation: none; }
+		.lift, .pv, #path, #hint { transition: none; }
+	}
+</style>
+</head>
+<body>
+<main id="wall" aria-label="The library">
+	<div class="field"></div>
+	<p class="none" hidden></p>
+</main>
+<div id="veil"></div>
+<section id="viewer" role="dialog" aria-modal="true" aria-label="Open file" hidden>
+	<div id="stage"><div id="page"></div><div id="poster"></div></div>
+	<aside id="info"></aside>
+</section>
+<nav id="path" class="off" aria-label="Where you are"></nav>
+<button id="hint" class="off"></button>
+<div id="note" role="status" hidden></div>
+<div id="dim" hidden></div>
+<div id="pal" role="dialog" aria-label="Find or do anything" hidden>
+	<input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="rows" aria-autocomplete="list" placeholder="Find a file, go to a folder, or run a command" autocomplete="off" autocapitalize="off" spellcheck="false">
+	<div id="rows" role="listbox" aria-label="Files, folders and commands"></div>
+	<div id="foot"></div>
+</div>
+<input id="pick" type="file" multiple hidden>
+<div id="progress" hidden><i></i></div>
+<div id="ghost" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="how">
+	<h2>Connect an agent</h2>
+	<p>An agent on the machine that runs this relay uses the library as you, with no token. Register it once:</p>
+	<pre>claude mcp add librarian -- librarian mcp</pre>
+	<p>Any agent with a shell can use the same eight operations as commands:</p>
+	<pre>librarian search "tax return"
+librarian read /Inbox/plan.md
+librarian write "# Notes" --path /Projects/notes.md
+librarian put photo.jpg report.pdf --to /Inbox</pre>
+	<p>The relay also serves MCP over HTTP at <code id="mcpurl"></code>. What an agent adds is recorded under its own name.</p>
+	<form method="dialog"><button class="btn">Close</button></form>
+</dialog>
+<script>
+{
+	const $ = (id) => document.getElementById(id)
+	const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+	const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+	const BLOCK = 4 * 1024 * 1024
+	const CW = 240 // a card's width on the field
+	const GAP = 30
+	const CAP = 30 // the height of the name under a card
+	const READ = 600000 // how much of a text file is drawn
+	const store = {
+		get(key, otherwise) {
+			try {
+				return localStorage.getItem('librarian-' + key) ?? otherwise
+			} catch {
+				return otherwise
+			}
+		},
+		set(key, value) {
+			try {
+				localStorage.setItem('librarian-' + key, value)
+			} catch {}
+		},
+	}
+	const calm = matchMedia('(prefers-reduced-motion: reduce)')
+	const state = {
+		open: null, // the file that is open
+		renaming: null,
+		deleted: null, // the deleted things, while they are what is shown
+		asking: false, // the field is open
+		note: '',
+		motion: !calm.matches, // follows the system's setting
+	}
+	calm.addEventListener('change', () => (state.motion = !calm.matches))
+	// What an agent added is marked until it has been opened here. Kept by version, in this browser.
+	const seen = new Set(JSON.parse(store.get('seen', '[]')))
+	const unseen = (it) => (it.kind === 'folder' ? (it.inside ?? []).some(unseen) : !!it.agent && !seen.has(it.head))
+	function sawIt(it) {
+		if (!unseen(it)) return
+		seen.add(it.head)
+		store.set('seen', JSON.stringify([...seen].slice(-3000)))
+		for (const b of everyBoard()) render(b)
+	}
+	const stage = $('stage')
+	const info = $('info')
+	const pageEl = $('page')
+	const posterEl = $('poster')
+
+
+	// The relay
+
+	async function reply(r) {
+		const body = await r.json().catch(() => ({}))
+		if (!r.ok) throw Object.assign(new Error(body.error || `The relay answered ${r.status}`), { status: r.status })
+		return body
+	}
+	const api = {
+		get: (path) => fetch(path).then(reply),
+		post: (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(reply),
+	}
+	// Runs a change, then shows what the relay now holds. A refusal is shown, never swallowed.
+	async function act(change, note) {
+		try {
+			const result = await change()
+			if (note) toast(typeof note === 'function' ? note(result) : note)
+			return result
+		} catch (e) {
+			toast(e.message)
+		} finally {
+			await load()
+		}
+	}
+
+	// Every open board is read again, so each shows what the relay now holds.
+	let loading = null
+	let again = false
+	function load() {
+		if (loading) {
+			again = true
+			return loading
+		}
+		loading = (async () => {
+			const open = everyBoard()
+			const got = await Promise.all(open.map((b) => api.get(`/api/folder/${b.id}`).catch((e) => e)))
+			for (const [i, d] of got.entries()) {
+				const b = open[i]
+				if (!(d instanceof Error)) adopt(b, d)
+				else if (d.status === 401) return locked()
+				else if (d.status === 404 && b.layer) fold(b.layer)
+				else throw d
+			}
+			if (state.deleted) state.deleted = await api.get('/api/deleted')
+			await probe(everyBoard().flatMap(list))
+			renderAll(root.fresh)
+		})()
+			.catch((e) => toast(e.message))
+			.finally(() => {
+				loading = null
+				if (again) {
+					again = false
+					load()
+				}
+			})
+		return loading
+	}
+	function adopt(b, d) {
+		b.data = d
+		const L = b.layer
+		if (!L) return
+		// The folder's card on the board below draws these very items, so the two never disagree.
+		const it = find(L.under, b.id)
+		if (it) Object.assign(it, { inside: d.items, count: d.items.length, name: d.folder.name })
+		drawHead(L)
+	}
+
+
+	function locked() {
+		document.body.innerHTML = '<p style="margin: 20vh auto; max-width: 44ch; padding: 0 20px; font: 15px/1.5 var(--sans)">This library opens with the address that <code>librarian open</code> prints on the machine that runs it.</p>'
+	}
+
+	// Words
+
+	function size(n) {
+		if (n < 1000) return `${n} B`
+		const units = ['KB', 'MB', 'GB', 'TB']
+		let v = n / 1000
+		let u = 0
+		while (v >= 999.5 && u < units.length - 1) {
+			v /= 1000
+			u++
+		}
+		return `${v < 9.95 ? v.toFixed(1) : Math.round(v)} ${units[u]}`
+	}
+	function when(t) {
+		const d = new Date(t * 1000)
+		const now = new Date()
+		if (d.toDateString() === now.toDateString()) return 'today ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+		if (d.toDateString() === new Date(now - 864e5).toDateString()) return 'yesterday'
+		return d.toLocaleDateString([], d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
+	}
+	const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`
+	const ext = (name) => (name.includes('.') ? name.split('.').pop().slice(0, 5) : 'file')
+	const by = (name, agent) => (agent && !/agent/i.test(name) ? `${name} (agent)` : name || '')
+	const who = (it) => by(it.author, it.agent)
+	const join = (folder, name) => (folder === '/' ? '' : folder) + '/' + name
+	const dir = (path) => path.slice(0, path.lastIndexOf('/')) || '/'
+	const coverURL = (it) => `/api/cover/${it.id}?v=${it.head}`
+	const fileURL = (it) => `/api/file/${it.id}?version=${it.head}`
+
+	const pathOf = (it) => it.path ?? join(it.parent === root.data?.inbox?.id ? '/Inbox' : (boards.get(it.parent)?.data.folder.path ?? '/'), it.name)
+	const shown = () => list(viewer.b ?? root)
+	// While an open file is drawn: the files beside it, by name, so its pictures of them and links to them work.
+	let nearby = null
+	function beside(url) {
+		if (!nearby) return null
+		try {
+			return nearby.get(decodeURIComponent(url.replace(/&amp;/g, '&')).replace(/^\.\//, '')) ?? null
+		} catch {
+			return null
+		}
+	}
+
+
+	// Kinds. A file is drawn by what it is, on its card and when it is opened.
+
+	const SLASH = /\/\/[^\n]*|\/\*[\s\S]*?\*\//.source
+	const QUOTED = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/.source
+	const QUOTED1 = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|`(?:\\.|[^`\\])*`/.source // languages where '…' holds one character
+	const NUMBER = /\b0x[\da-fA-F_]+\b|\b\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?\b/.source
+	const WORD = /[A-Za-z_$][\w$]*/.source
+	const MODES = {
+		slash: [SLASH, QUOTED, WORD],
+		slash1: [SLASH, QUOTED1, WORD],
+		hash: [/#[^\n]*/.source, QUOTED, WORD],
+		dash: [/--[^\n]*/.source, QUOTED, WORD],
+		json: [/(?!)/.source, QUOTED, WORD],
+		markup: [/<!--[\s\S]*?-->/.source, QUOTED, /<\/?[A-Za-z][\w:-]*|\/?>/.source],
+	}
+	const LANG = {
+		rs: 'slash1', go: 'slash1', c: 'slash1', h: 'slash1', cpp: 'slash1', java: 'slash1', swift: 'slash', kt: 'slash',
+		js: 'slash', mjs: 'slash', cjs: 'slash', jsx: 'slash', ts: 'slash', tsx: 'slash', css: 'slash', scss: 'slash', json: 'json',
+		py: 'hash', sh: 'hash', bash: 'hash', zsh: 'hash', toml: 'hash', yaml: 'hash', yml: 'hash', rb: 'hash', ini: 'hash', conf: 'hash', env: 'hash',
+		sql: 'dash', lua: 'dash', html: 'markup', htm: 'markup', xml: 'markup', svg: 'markup',
+	}
+	const WORDS = new Set(
+		'as async await break case catch class const continue def default defer do done echo elif else enum export extends false False fi finally fn for from func function if impl import in interface let local loop match mod mut new nil None null package pub return self static struct super switch then this throw trait true True try type typeof undefined use var void while with yield'.split(' '),
+	)
+	const compiled = {}
+	function highlight(src, lang) {
+		const mode = LANG[String(lang ?? '').toLowerCase()]
+		if (!mode) return esc(src)
+		const re = (compiled[mode] ??= new RegExp(`(${MODES[mode][0]})|(${MODES[mode][1]})|(${NUMBER})|(${MODES[mode][2]})`, 'g'))
+		re.lastIndex = 0
+		let out = ''
+		let last = 0
+		for (let m; (m = re.exec(src)); ) {
+			out += esc(src.slice(last, m.index))
+			last = re.lastIndex
+			const t = esc(m[0])
+			if (m[1]) out += `<i class="c">${t}</i>`
+			else if (m[2]) out += `<i class="${mode === 'json' && /^\s*:/.test(src.slice(last, last + 8)) ? 'k' : 's'}">${t}</i>`
+			else if (m[3]) out += `<i class="n">${t}</i>`
+			else out += mode === 'markup' || WORDS.has(m[0]) ? `<i class="w">${t}</i>` : t
+			if (!m[0]) re.lastIndex++
+		}
+		return out + esc(src.slice(last))
+	}
+
+	const SHOWN_AS_IS = /^image\/(svg\+xml|gif|webp|avif|png|jpeg|bmp)$/
+	const failed = new Set() // versions whose cover could not be drawn
+	function kindOf(it) {
+		if (it.kind === 'folder') return 'folder'
+		const m = it.mime
+		const e = ext(it.name).toLowerCase()
+		if (m.startsWith('video/')) return 'video'
+		if (m.startsWith('audio/')) return 'audio'
+		if (m === 'application/pdf') return 'pdf'
+		if (m.startsWith('image/') && (it.cover === 'image' || (SHOWN_AS_IS.test(m) && it.size < 4e6))) return 'image'
+		if (it.cover !== 'text' && it.peek == null) return 'other'
+		if (e === 'md' || e === 'markdown' || m === 'text/markdown') return 'md'
+		if (e === 'csv' || e === 'tsv' || m === 'text/csv') return 'table'
+		return LANG[e] ? 'code' : 'text'
+	}
+	const KIND = { image: 'image', video: 'video', audio: 'audio', pdf: 'PDF document', md: 'Markdown', table: 'table', code: 'source', text: 'text' }
+	const TEXTY = new Set(['md', 'table', 'code', 'text'])
+	const drawn = (k) => k === 'image' || k === 'video' || k === 'pdf'
+	const thumb = (it) => (it.cover === 'image' ? coverURL(it) : fileURL(it))
+
+	// How wide a cover is for its height. Learned when the cover first loads and remembered, so a
+	// wall is laid out once.
+	const ratios = new Map(JSON.parse(store.get('ratios', '[]')))
+	const SHAPE = { folder: 1.3, image: 1.25, video: 16 / 9, pdf: 0.77, md: 0.8, text: 0.8, table: 1.3, code: 1.05, audio: 1.9, other: 1.9 }
+	function ratio(it) {
+		const k = kindOf(it)
+		return (drawn(k) && !failed.has(it.head) && ratios.get(it.head)) || (failed.has(it.head) ? SHAPE.other : SHAPE[k])
+	}
+	function probe(list) {
+		const need = list.flatMap((it) => [it, ...(it.inside ?? [])]).filter((it) => drawn(kindOf(it)) && !ratios.has(it.head) && !failed.has(it.head))
+		if (!need.length) return
+		let late = false
+		const all = Promise.all(
+			need.map(
+				(it) =>
+					new Promise((done) => {
+						const img = new Image()
+						img.onload = () => done(ratios.set(it.head, clamp(img.naturalWidth / img.naturalHeight, 0.42, 2.6)))
+						img.onerror = () => done(failed.add(it.head))
+						img.src = thumb(it)
+					}),
+			),
+		).then(() => {
+			store.set('ratios', JSON.stringify([...ratios].slice(-4000)))
+			if (late) renderAll()
+		})
+		return Promise.race([all, new Promise((ok) => setTimeout(() => ok((late = true)), 900))])
+	}
+
+	// Markdown, drawn with nothing from the file trusted: every character is escaped, only the tags
+	// below are made, and a link leads somewhere only when it is to the web or an email address.
+
+	function inline(text) {
+		const kept = []
+		const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`
+		// What is kept can hold something kept before it, such as a picture in a link.
+		const back = (html) => html.replace(/\u0000(\d+)\u0000/g, (_, i) => back(kept[i]))
+		const link = (url, label) => (/^(https?:\/\/|mailto:)/i.test(url) ? keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`) : beside(url) ? keep(`<a href="#" data-open="${beside(url).id}">${label}</a>`) : label)
+		const picture = (url, alt) => (beside(url) && kindOf(beside(url)) === 'image' ? `<img class="fig" alt="${alt}" loading="lazy" decoding="async" src="${fileURL(beside(url))}">` : `<span class="imgref">${alt || 'image'}</span>`)
+		return back(
+			esc(text)
+				.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`))
+				.replace(/!\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_, alt, url) => keep(picture(url, alt)))
+				.replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (_, label, url) => link(url, label))
+				.replace(/(^|[\s(])(https?:\/\/[^\s<]*[^\s<.,;:!?)\]])/g, (_, before, url) => before + link(url, url))
+				.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<strong>${a ?? b}</strong>`)
+				.replace(/(^|[^\w*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+				.replace(/(^|[^\w_])_([^_\s][^_]*)_(?!\w)/g, '$1<em>$2</em>')
+				.replace(/~~([^~]+)~~/g, '<s>$1</s>'),
+		)
+	}
+	const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
+	function items(lines, at) {
+		const base = lines[at].match(ITEM)[1].length
+		const tag = /^\s*\d/.test(lines[at]) ? 'ol' : 'ul'
+		const found = []
+		let i = at
+		while (i < lines.length) {
+			const m = lines[i].match(ITEM)
+			if (m && m[1].length < base) break
+			if (m && m[1].length > base + 1 && found.length) {
+				const [html, next] = items(lines, i)
+				found.at(-1).html += html
+				i = next
+			} else if (m) {
+				found.push({ text: m[3], html: '' })
+				i++
+			} else if (lines[i].trim() && /^\s/.test(lines[i]) && found.length) found.at(-1).text += ' ' + lines[i++].trim()
+			else if (!lines[i].trim() && ITEM.test(lines[i + 1] ?? '') && lines[i + 1].match(ITEM)[1].length >= base) i++
+			else break
+		}
+		const li = ({ text, html }) => {
+			const task = text.match(/^\[([ xX])\]\s+(.*)$/)
+			return task ? `<li class="tl"><span class="task${task[1] === ' ' ? '' : ' done'}"></span>${inline(task[2])}${html}</li>` : `<li>${inline(text)}${html}</li>`
+		}
+		return [`<${tag}>${found.map(li).join('')}</${tag}>`, i]
+	}
+	function md(source) {
+		const lines = source.replace(/\r\n?/g, '\n').split('\n')
+		const out = []
+		const para = []
+		const flush = () => para.length && out.push(`<p>${inline(para.splice(0).join(' '))}</p>`)
+		const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+		let i = 0
+		if (lines[0] === '---' && lines.indexOf('---', 1) > 0) {
+			i = lines.indexOf('---', 1) + 1
+			out.push(`<pre>${esc(lines.slice(1, i - 1).join('\n'))}</pre>`)
+		}
+		while (i < lines.length) {
+			const l = lines[i]
+			let m
+			if ((m = l.match(/^\s*(```|~~~)\s*([\w+-]*)/))) {
+				flush()
+				const code = []
+				for (i++; i < lines.length && !lines[i].trim().startsWith(m[1]); i++) code.push(lines[i])
+				i++
+				out.push(`<pre>${highlight(code.join('\n'), m[2])}</pre>`)
+			} else if ((m = l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
+				flush()
+				out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`)
+				i++
+			} else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) {
+				flush()
+				out.push('<hr>')
+				i++
+			} else if (/^\s*>/.test(l)) {
+				flush()
+				const quote = []
+				for (; i < lines.length && /^\s*>/.test(lines[i]); i++) quote.push(lines[i].replace(/^\s*>\s?/, ''))
+				out.push(`<blockquote>${md(quote.join('\n'))}</blockquote>`)
+			} else if (l.includes('|') && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1] ?? '')) {
+				flush()
+				const head = cells(l)
+				const rows = []
+				for (i += 2; i < lines.length && lines[i].includes('|'); i++) rows.push(cells(lines[i]))
+				out.push(`<table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${head.map((_, j) => `<td>${inline(r[j] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`)
+			} else if (ITEM.test(l)) {
+				flush()
+				const [html, next] = items(lines, i)
+				out.push(html)
+				i = next
+			} else {
+				if (l.trim()) para.push(l.trim())
+				else flush()
+				i++
+			}
+		}
+		flush()
+		return out.join('')
+	}
+
+	// Tables. The separator is whichever of comma, semicolon, tab and bar the first line has most of.
+	function parseCSV(text, limit = 3000) {
+		const first = text.slice(0, (text.indexOf('\n') + 1 || text.length + 1) - 1)
+		const by = [',', ';', '\t', '|'].map((c) => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0]
+		const rows = []
+		let row = []
+		let cell = ''
+		let quoted = false
+		for (let i = 0; i < text.length; i++) {
+			const ch = text[i]
+			if (quoted) {
+				if (ch !== '"') cell += ch
+				else if (text[i + 1] === '"') {
+					cell += '"'
+					i++
+				} else quoted = false
+			} else if (ch === '"' && cell === '') quoted = true
+			else if (ch === by) {
+				row.push(cell)
+				cell = ''
+			} else if (ch === '\n' || ch === '\r') {
+				if (ch === '\r' && text[i + 1] === '\n') i++
+				row.push(cell)
+				cell = ''
+				if (row.length > 1 || row[0] !== '') rows.push(row)
+				row = []
+				if (rows.length > limit) return { rows, more: true }
+			} else cell += ch
+		}
+		if (cell !== '' || row.length) rows.push([...row, cell])
+		return { rows, more: false }
+	}
+	function grid(rows, small) {
+		if (!rows.length) return ''
+		const [head, ...body] = rows
+		const width = Math.min(small ? 5 : 60, Math.max(...rows.slice(0, 60).map((r) => r.length)))
+		const cols = Array.from({ length: width }, (_, c) => c)
+		const numeric = cols.map((c) => {
+			const sample = body.slice(0, 200).map((r) => r[c] ?? '').filter((v) => v !== '')
+			return sample.length > 0 && sample.every((v) => /^-?[\d.,\s]+%?$/.test(v))
+		})
+		const cls = (c) => (numeric[c] ? ' class="num"' : '')
+		const n = small ? '' : '<th class="rn"></th>'
+		return `<table class="grid"><thead><tr>${n}${cols.map((c) => `<th${cls(c)}>${esc(head[c] ?? '')}</th>`).join('')}</tr></thead><tbody>${body.map((r, i) => `<tr>${small ? '' : `<td class="rn">${i + 1}</td>`}${cols.map((c) => `<td${cls(c)}>${esc(r[c] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+	}
+
+	// The relay sends the first 700 characters of a text file. A cut ends mid-line, so the half line goes.
+	const whole = (peek) => (peek.length >= 700 && peek.lastIndexOf('\n') > 200 ? peek.slice(0, peek.lastIndexOf('\n')) : peek)
+	function text(it, source, cut) {
+		const k = kindOf(it)
+		const more = cut ? `<p class="cut">This is the first ${size(READ)} of ${size(it.size)}. <a href="${fileURL(it)}" target="_blank" rel="noopener">Open the whole file</a></p>` : ''
+		if (k === 'md') return `<article class="md">${md(source)}</article>${more}`
+		if (k === 'table') {
+			const { rows, more: capped } = parseCSV(source)
+			if (!rows.length) return '<p class="cut">This table is empty.</p>'
+			return grid(rows) + `<p class="cut">${plural(rows.length - 1, 'row')}, ${plural(Math.max(...rows.slice(0, 60).map((r) => r.length)), 'column')}${capped || cut ? ', with more in the file' : ''}</p>`
+		}
+		if (k === 'code') return `<div class="codeview"><pre class="gut">${source.split('\n').map((_, i) => i + 1).join('\n')}</pre><pre>${highlight(source, ext(it.name))}</pre></div>${more}`
+		return `<pre class="txt">${esc(source)}</pre>${more}`
+	}
+
+	// Cards
+
+	// A folder's card is its board seen from far away: the same things in the same places.
+	function mini(it, ph) {
+		const inside = it.inside ?? []
+		const L = spots(inside, [], it.id)
+		const m = fit(L.box, CW, ph, 14, 0.42)
+		const thumb_ = (c) => {
+			const p = L.pos.get(c.id)
+			const k = kindOf(c)
+			const img = drawn(k) && !failed.has(c.head) ? `<img alt="" draggable="false" loading="lazy" decoding="async" src="${thumb(c)}" style="height:${p.ph}px">` : ''
+			return `<i class="t t-${k}" style="left:${p.x}px;top:${p.y}px;height:${p.ph}px">${img}</i>`
+		}
+		return `<div class="mb" style="transform:translate(${m.x.toFixed(2)}px,${m.y.toFixed(2)}px) scale(${m.k.toFixed(4)})">${inside.map(thumb_).join('')}</div>`
+	}
+	function preview(it) {
+		const k = kindOf(it)
+		const x = esc(ext(it.name))
+		if (k === 'folder') return mini(it, Math.round(CW / ratio(it)))
+		if (drawn(k) && !failed.has(it.head)) return `<img alt="" draggable="false" loading="lazy" decoding="async" src="${thumb(it)}">${k === 'video' ? '<span class="play"></span>' : ''}`
+		if (TEXTY.has(k)) {
+			const was = nearby
+			nearby = null // a card shows the file alone
+			const peek = whole(it.peek ?? '')
+			const page = k === 'md' ? `<div class="md">${md(peek)}</div>` : k === 'table' ? grid(parseCSV(peek).rows.slice(0, 10), true) : k === 'code' ? `<pre>${highlight(peek, ext(it.name))}</pre>` : `<pre class="txt">${esc(peek)}</pre>`
+			nearby = was
+			return `<div class="doc"><div class="mini">${page}</div></div>`
+		}
+		return `<div class="slab"><b>${x}</b><span>${size(it.size)}</span></div>`
+	}
+	// Under a card: its name. A folder also says how many things are in it, and something deleted where it was.
+	const more = (it, b) => (special(b) ? placeOf(it) : it.kind === 'folder' ? String(it.count ?? 0) : '')
+	function label(it, b) {
+		if (state.renaming === it.id) return `<input value="${esc(it.name)}" aria-label="Name" maxlength="120" spellcheck="false">`
+		const m = more(it, b)
+		return `<span class="nm">${esc(it.name)}</span>${m ? `<span class="ct">${esc(m)}</span>` : ''}`
+	}
+	const aria = (it) => (it.kind === 'folder' ? `Folder ${it.name}, ${plural(it.count ?? 0, 'item')}` : `${it.name}, added by ${it.author}${unseen(it) ? ', not opened yet' : ''}`)
+	const sig = (it, b) =>
+		[it.name, it.head, it.count, it.cover, more(it, b), unseen(it), state.renaming === it.id, special(b), failed.has(it.head), it.kind === 'folder' ? (it.inside ?? []).map((c) => [c.id, c.head, c.x, c.y, ratio(c)].join(':')).join() : ''].join('|')
+
+	// Layout. A thing is where it was put. A board nobody has arranged is laid out in columns, and
+	// what has no place yet (and, on the library, what agents left in the Inbox) is set beside the
+	// rest, a little apart, until it is put somewhere.
+	const kept = new Map()
+	function colsFor(list, cap, key) {
+		const sum = list.reduce((total, it) => total + Math.round(CW / ratio(it)) + cap + GAP, 0)
+		const shape = clamp(innerWidth / innerHeight, 0.55, 1.9)
+		const ideal = clamp(innerWidth < 760 ? 2 : Math.round(Math.sqrt((shape * sum) / (CW + GAP))), 1, Math.max(1, list.length))
+		const was = kept.get(key)
+		const cols = was && Math.abs(was - ideal) <= 1 && was <= Math.max(1, list.length) ? was : ideal
+		kept.set(key, cols)
+		return cols
+	}
+	function extent(pos) {
+		let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+		for (const p of pos.values()) {
+			x0 = Math.min(x0, p.x)
+			y0 = Math.min(y0, p.y)
+			x1 = Math.max(x1, p.x + CW)
+			y1 = Math.max(y1, p.y + p.h)
+		}
+		if (!pos.size) x0 = y0 = x1 = y1 = 0
+		return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }
+	}
+	const byKind = (a, b) => (b.kind === 'folder') - (a.kind === 'folder') || (a.kind === 'folder' ? a.name.localeCompare(b.name) : b.mtime - a.mtime || a.name.localeCompare(b.name))
+	// mode 'raw' keeps the order given and 'columns' ignores where things were put.
+	function spots(own, extra, key, mode) {
+		const cap = CAP
+		const pos = new Map()
+		const put = (it, x, y, loose) => {
+			const ph = Math.round(CW / ratio(it))
+			pos.set(it.id, { x, y, h: ph + cap, ph, loose })
+		}
+		const flow = (list, x0, y0, cols, loose) => {
+			const tops = Array(cols).fill(y0)
+			for (const it of list) {
+				let c = 0
+				for (let j = 1; j < cols; j++) if (tops[j] < tops[c] - 0.5) c = j
+				put(it, x0 + c * (CW + GAP), tops[c], loose)
+				tops[c] += pos.get(it.id).h + GAP
+			}
+		}
+		const placed = mode ? [] : own.filter((it) => it.x != null && it.y != null)
+		let fresh = extra
+		if (placed.length) {
+			for (const it of placed) put(it, it.x, it.y, false)
+			fresh = [...own.filter((it) => it.x == null || it.y == null), ...extra]
+		} else if (own.length) {
+			const list = mode === 'raw' ? own : [...own].sort(byKind)
+			flow(list, 0, 0, colsFor(list, cap, key), false)
+		}
+		let box = extent(pos)
+		let mark = null
+		if (fresh.length) {
+			const cols = fresh.length > 3 ? 2 : 1
+			if (pos.size) mark = { x: box.x1 + 96, y: box.y0, w: cols * (CW + GAP) - GAP }
+			flow([...fresh].sort(byKind), mark ? mark.x : 0, mark ? mark.y : 0, cols, true)
+			box = extent(pos)
+			if (mark) box = { ...box, y0: Math.min(box.y0, mark.y), h: box.y1 - Math.min(box.y0, mark.y) }
+		}
+		return { pos, box, mark, arranged: placed.length > 0 }
+	}
+	// How a box is shown whole inside w × h: its scale, and where its origin goes.
+	function fit(box, w, h, pad, most) {
+		const k = Math.min(most, (w - 2 * pad) / Math.max(box.w, 1), (h - 2 * pad) / Math.max(box.h, 1))
+		return { k, x: (w - box.w * k) / 2 - box.x0 * k, y: (h - box.h * k) / 2 - box.y0 * k }
+	}
+
+
+	// Motion. Everything that moves is a few springs stepped by one loop, so a movement can be
+	// sent somewhere else at any moment and keeps its speed. Nothing here needs a browser: the
+	// same arithmetic can run once per frame anywhere.
+
+	const SPRING = { layout: [200, 25], follow: [640, 38], view: [170, 26], open: [210, 29] } // stiffness, damping. Opening is critically damped: it arrives without going past.
+	const live = new Set()
+	let ticking = 0
+	let last = 0
+	function body(start, apply, [k, c], fine = {}) {
+		const s = {}
+		for (const n in start) s[n] = { x: start[n], v: 0, to: start[n], fine: fine[n] ?? 0.08 }
+		return { s, apply, k, c, wait: 0, done: null, free: false }
+	}
+	const now = (b) => {
+		const v = {}
+		for (const n in b.s) v[n] = b.s[n].x
+		return v
+	}
+	function wake(b) {
+		live.add(b)
+		if (ticking) return
+		last = performance.now()
+		ticking = requestAnimationFrame(frame)
+	}
+	// Heads for new values, and says when it has arrived.
+	function aim(b, to, done = null) {
+		b.free = false
+		b.done = done
+		for (const n in to) b.s[n].to = to[n]
+		if (state.motion) wake(b)
+		else rest(b)
+	}
+	// Is at new values at once.
+	function jump(b, to) {
+		for (const n in to) Object.assign(b.s[n], { x: to[n], to: to[n], v: 0 })
+		b.apply(now(b))
+	}
+	function rest(b) {
+		for (const n in b.s) Object.assign(b.s[n], { x: b.s[n].to, v: 0 })
+		live.delete(b)
+		b.free = false
+		b.apply(now(b))
+		const done = b.done
+		b.done = null
+		done?.()
+	}
+	function frame(t) {
+		const dt = Math.min(0.05, (t - last) / 1000)
+		last = t
+		for (const b of [...live]) {
+			if (!live.has(b)) continue
+			if (b.wait > 0) {
+				b.wait -= dt * 1000
+				continue
+			}
+			const steps = Math.ceil(dt / 0.004)
+			const h = dt / steps
+			let moving = false
+			for (const n in b.s) {
+				const s = b.s[n]
+				if (b.free) {
+					// Let go: it coasts and slows, with nowhere to be.
+					s.x += s.v * dt
+					s.v *= Math.exp(-4.5 * dt)
+					s.to = s.x
+					if (Math.abs(s.v) > 14) moving = true
+					continue
+				}
+				for (let i = 0; i < steps; i++) {
+					s.v += (-b.k * (s.x - s.to) - b.c * s.v) * h
+					s.x += s.v * h
+				}
+				if (Math.abs(s.x - s.to) > s.fine || Math.abs(s.v) > s.fine * 30) moving = true
+			}
+			if (moving) b.apply(now(b))
+			else rest(b)
+		}
+		ticking = live.size ? requestAnimationFrame(frame) : 0
+	}
+
+	// Boards. A board is one folder's canvas, and there is one canvas. The library's fills the
+	// window. A folder opens where its card is, on the board that card is on, and that board makes
+	// room for it. So a folder in a folder in a folder is still on the same canvas, however deep,
+	// and is reached the way everything else is: by moving over it.
+
+	const PAD = 38 // the room around what is in an open folder. Its name is above its corner, outside it.
+	const ROOM = [2 * CW, 280] // the least an open folder takes: wide enough that what it moves right clears what it moves down
+	const boards = new Map()
+	const layers = [] // the open folders, and those still closing
+	const spawn = new Map() // where on screen a card that is about to appear comes from
+	let dealt = null // where files added with the button come from
+	const mix = (a, b, t) => a + (b - a) * t
+	const kids = (b) => layers.filter((L) => L.under === b)
+	const layerAt = (b, id) => layers.find((L) => L.under === b && L.id === id) ?? null
+	// One folder is open on a board at a time, so the open ones are a way down from the library.
+	function way() {
+		const out = []
+		let at = root
+		for (;;) {
+			const L = layers.find((Y) => Y.under === at && !Y.closing)
+			if (!L) return out
+			out.push(L)
+			at = L.b
+		}
+	}
+	const topLayer = () => way().at(-1) ?? null
+	const topBoard = () => topLayer()?.b ?? root
+	const everyBoard = () => [root, ...way().map((L) => L.b)]
+	const boardOf = (el) => boards.get(Number(el?.closest?.('[data-board]')?.dataset.board)) ?? null
+	// The library's board also shows what was deleted. That is a list, not a place.
+	const special = (b) => (b === root && state.deleted ? 'deleted' : null)
+	function list(b) {
+		if (special(b)) return state.deleted
+		return b.data ? [...b.data.items, ...(b.data.inbox?.items ?? [])] : []
+	}
+	const find = (b, id) => list(b).find((it) => it.id === id)
+	function makeBoard(id, el, data) {
+		el.dataset.board = id
+		el.classList.add('board')
+		const b = { id, el, data, field: el.querySelector('.field'), none: el.querySelector('.none'), nodes: new Map(), bodies: new Map(), layer: null, fresh: true }
+		b.layout = { pos: new Map(), box: extent(new Map()), mark: null, arranged: false }
+		b.V = body({ x: 0, y: 0, k: 1 }, (v) => drawView(b, v), SPRING.view, { k: 0.0004 })
+		boards.set(id, b)
+		return b
+	}
+	// Names are for reading. From far enough out they would be specks, so they are left out.
+	let far = false
+	function sized(k) {
+		if (k < 0.4 === far) return
+		far = !far
+		document.body.classList.toggle('far', far)
+	}
+	const root = makeBoard(1, $('wall'), null)
+
+	// Making room. An open folder is larger than its card. What is to the right of the card moves
+	// right by the difference, and what is under the card moves down by it. The rest of the board
+	// stays where it is. Nothing is covered, and things that did not overlap do not come to. Where
+	// things are saved does not change; this is only how the board is drawn meanwhile.
+
+	const roomFor = (r) => ({ w: Math.max(ROOM[0], r.w + 2 * PAD), h: Math.max(ROOM[1], r.h + 2 * PAD) })
+	// `full` asks how large it is once every movement has ended, instead of how large it is now.
+	const sizeOf = (L, full) => (!full ? { w: L.w, h: L.h } : (L.rest ??= L.closing ? { w: CW, h: L.ph } : roomFor(reach(L.b, true))))
+	const stale = () => layers.forEach((L) => (L.rest = L.cut = null))
+	const tall = (it) => Math.round(CW / ratio(it)) + CAP
+	// The lines that decide what an open folder moves. A thing that starts right of `cx` and is not
+	// wholly above `top` goes right. A thing that starts left of `cx`, below `cy`, and is not wholly
+	// left of `left` goes down. `top` and `left` reach as far as the things that move do, so
+	// nothing that moves is carried into something that stays.
+	function cutOf(L) {
+		if (L.cut) return L.cut
+		const pos = L.under.layout.pos
+		const at = pos.get(L.id)
+		if (!at) return null
+		const c = { cx: at.x + CW, cy: at.y + at.h, top: at.y, left: at.x, h0: at.h }
+		for (let again = true; again; ) {
+			again = false
+			for (const [id, p] of pos) {
+				if (id === L.id) continue
+				if (p.x >= c.cx && p.y < c.top && p.y + p.h > c.top) [c.top, again] = [p.y, true]
+				if (p.x < c.cx && p.y >= c.cy && p.x < c.left && p.x + CW > c.left) [c.left, again] = [p.x, true]
+			}
+		}
+		return (L.cut = c)
+	}
+	// How far a thing of height h that is at x, y on a board is moved by the folders open on it.
+	function pushed(b, x, y, h, full) {
+		let ox = 0
+		let oy = 0
+		for (const L of layers) {
+			const c = L.under === b && cutOf(L)
+			if (!c) continue
+			const size = sizeOf(L, full)
+			if (x >= c.cx) ox += y + h > c.top ? Math.max(0, size.w - CW) : 0
+			else if (y >= c.cy && x + CW > c.left) oy += Math.max(0, size.h - c.h0)
+		}
+		return [ox, oy]
+	}
+	// The other way: the place to save for a thing let go at a point on the board as it is drawn. A
+	// point in the room made for an open folder is not a place on the board, so it goes to the
+	// nearer side of that room.
+	function unpush(b, x, y, h) {
+		for (const L of kids(b)) {
+			const c = cutOf(L)
+			if (!c) continue
+			const dw = Math.max(0, L.w - CW)
+			const dh = Math.max(0, L.h - c.h0)
+			if (x >= c.cx && y + h > c.top) {
+				if (x >= c.cx + dw) x -= dw
+				else x = x - c.cx < dw / 2 ? c.cx - 1 : c.cx
+			}
+			if (x < c.cx && x + CW > c.left) {
+				if (y >= c.cy + dh) y -= dh
+				else if (y >= c.cy) y = y - c.cy < dh / 2 ? c.cy - 1 : c.cy
+			}
+		}
+		return [x, y]
+	}
+	// What a board takes up as it is drawn, open folders and the room made for them included.
+	function reach(b, full) {
+		const { pos, mark } = b.layout
+		let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+		for (const [id, p] of pos) {
+			const [ox, oy] = pushed(b, p.x, p.y, p.h, full)
+			const L = layerAt(b, id)
+			const size = L ? sizeOf(L, full) : { w: 0, h: 0 }
+			x0 = Math.min(x0, p.x + ox)
+			y0 = Math.min(y0, p.y + oy)
+			x1 = Math.max(x1, p.x + ox + Math.max(CW, size.w))
+			y1 = Math.max(y1, p.y + oy + Math.max(p.h, size.h))
+		}
+		if (!pos.size) x0 = y0 = x1 = y1 = 0
+		if (mark) y0 = Math.min(y0, mark.y)
+		return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }
+	}
+	function drawCard(b, id, el, v) {
+		const at = b.layout.pos.get(id)
+		if (at) el.pushedBy = pushed(b, at.x, at.y, at.h) // a card on its way out keeps the last one
+		const [ox, oy] = el.pushedBy ?? [0, 0]
+		el.style.transform = `translate(${v.x + ox}px,${v.y + oy}px) scale(${v.s})`
+		el.style.opacity = v.o
+		el.style.setProperty('--ph', Math.round(v.h) + 'px')
+		// An open folder is where its card is.
+		const L = layerAt(b, id)
+		if (L) L.el.style.transform = `translate(${v.x + ox}px,${v.y + oy}px)`
+	}
+	// Draws a board again where the room on it has changed, and the folder it is in, and so on up.
+	function redraw(b) {
+		for (const bd of b.bodies.values()) bd.apply(now(bd))
+		if (b.layer) drawLayer(b.layer)
+	}
+	// Where on screen a board's field begins, and how large things on it are drawn there.
+	function where(b) {
+		const r = b.field.getBoundingClientRect()
+		let k = 1
+		for (let at = b; at; at = at.layer?.under) k *= at.V.s.k.x
+		return { left: r.left, top: r.top, k }
+	}
+
+	// The view: where the library's field sits in the window and how large it is drawn. There is one
+	// view, whatever is open.
+
+	const frameOf = () => ({ left: 0, top: 0, w: innerWidth, h: innerHeight })
+	function drawView(b, v) {
+		if (b === root && b.V.free) {
+			const [x, y] = bound(b, v.x, v.y, v.k)
+			if (x !== v.x) Object.assign(b.V.s.x, { x, v: 0 })
+			if (y !== v.y) Object.assign(b.V.s.y, { x: y, v: 0 })
+			v.x = x
+			v.y = y
+		}
+		b.field.style.transform = `translate3d(${v.x}px,${v.y}px,0) scale(${v.k})`
+		if (b === root) sized(v.k)
+	}
+	function bound(b, x, y, k) {
+		const box = reach(b, true)
+		const f = frameOf()
+		const keep = Math.min(150, f.w * 0.3)
+		return [clamp(x, keep - box.x1 * k, f.w - keep - box.x0 * k), clamp(y, keep - box.y1 * k, f.h - keep - box.y0 * k)]
+	}
+	// The view that shows the library: everything when it is readable at that size, otherwise its top left.
+	function fitted(b, all) {
+		const box = reach(b, true)
+		const f = frameOf()
+		const narrow = innerWidth < 760
+		const side = clamp(innerWidth * 0.05, 14, 72)
+		const [left, right, top, bottom] = [side, side, 56, 60]
+		const w = f.w - left - right
+		const h = f.h - top - bottom
+		const whole = Math.min(w / Math.max(box.w, 1), h / Math.max(box.h, 1))
+		const k = all ? clamp(whole, 0.06, 1.4) : narrow ? clamp(w / Math.max(box.w, 1), 0.42, 1) : clamp(whole, 0.5, 1)
+		return { k, x: left + Math.max(0, (w - box.w * k) / 2) - box.x0 * k, y: top + Math.max(0, (h - box.h * k) * 0.3) - box.y0 * k }
+	}
+	function zoomTo(b, cx, cy, k, smooth) {
+		const s = b.V.s
+		const at = smooth ? 'to' : 'x'
+		k = clamp(k, Math.min(0.4, fitted(b, true).k * 0.85), 3)
+		const [x, y] = bound(b, cx - ((cx - s.x[at]) * k) / s.k[at], cy - ((cy - s.y[at]) * k) / s.k[at], k)
+		if (smooth) aim(b.V, { x, y, k })
+		else jump(b.V, { x, y, k })
+	}
+	function slide(b, dx, dy) {
+		const [x, y] = bound(b, b.V.s.x.to + dx, b.V.s.y.to + dy, b.V.s.k.to)
+		aim(b.V, { x, y })
+	}
+	// Opening a folder moves the view only as far as it takes to have all of the folder in sight.
+	// Closing the last one puts the view back, unless it has been moved by hand since.
+	let home = null
+	const viewIs = (v) => v && Math.abs(root.V.s.x.to - v.x) + Math.abs(root.V.s.y.to - v.y) < 1 && Math.abs(root.V.s.k.to - v.k) < 0.0005
+	// Where an open folder will be on the library's field once it and everything around it has settled.
+	function fullRect(L) {
+		let x = 0
+		let y = 0
+		for (let Y = L; Y; Y = Y.under.layer) {
+			const at = Y.under.layout.pos.get(Y.id)
+			if (!at) return null
+			const [ox, oy] = pushed(Y.under, at.x, at.y, at.h, true)
+			x += at.x + ox
+			y += at.y + oy
+			if (Y.under.layer) {
+				const r = reach(Y.under, true)
+				x += PAD - r.x0
+				y += PAD - r.y0
+			}
+		}
+		return { x, y, ...sizeOf(L, true) }
+	}
+	function reveal(L) {
+		const r = fullRect(L)
+		if (!r) return
+		// Clear of the path at the top, with room for the folder's name above it, and of the line at the bottom.
+		const [left, right, top, bottom] = [20, 20, 82, fingers.matches ? 64 : 24]
+		const w = innerWidth - left - right
+		const h = innerHeight - top - bottom
+		const s = root.V.s
+		const was = { x: s.x.to, y: s.y.to, k: s.k.to }
+		if (home && !viewIs(home.to)) home = null
+		const k = Math.min(was.k, w / r.w, h / r.h)
+		// Drawn smaller, the middle of the window stays where it is.
+		const x = clamp(innerWidth / 2 - ((innerWidth / 2 - was.x) * k) / was.k, left - r.x * k, left + w - (r.x + r.w) * k)
+		const y = clamp(innerHeight / 2 - ((innerHeight / 2 - was.y) * k) / was.k, top - r.y * k, top + h - (r.y + r.h) * k)
+		if (viewIs({ x, y, k })) return
+		home ??= { from: was }
+		home.to = { x, y, k }
+		aim(root.V, home.to)
+	}
+
+	// Drawing a board. A card is one element for as long as its file is shown, so it moves to a new
+	// place instead of being drawn again there.
+
+	function render(b, fresh) {
+		const d = b.data
+		if (!d) return
+		const sp = special(b)
+		const items = list(b)
+		const Y = b.layer
+		const before = Y && !b.fresh ? reach(b) : null
+		const L = (b.layout = sp ? spots(items, [], sp, 'raw') : spots(d.items, d.inbox?.items ?? [], b.id))
+		stale()
+		// A folder that is open here and is not on this board any more has nowhere to be.
+		for (const kid of kids(b)) if (sp || !L.pos.has(kid.id)) drop(kid)
+		if (!Y && (fresh || b.fresh)) {
+			for (const kid of [...layers]) drop(kid)
+			for (const el of b.nodes.values()) el.remove()
+			for (const bd of b.bodies.values()) live.delete(bd)
+			b.nodes.clear()
+			b.bodies.clear()
+			const to = fitted(b)
+			const f = frameOf()
+			jump(b.V, state.motion ? { k: to.k * 1.045, x: to.x - (f.w / 2 - to.x) * 0.045, y: to.y - (f.h / 2 - to.y) * 0.045 } : to)
+			aim(b.V, to)
+			root.fit = to
+		} else if (!Y && !layers.length && viewIs(root.fit)) {
+			// Until you move the view or put something somewhere, the library stays fitted to the
+			// window as things are added to it.
+			root.fit = fitted(b)
+			aim(b.V, root.fit)
+		}
+		b.fresh = false
+		// A folder that is still opening is drawn growing, so what is in it is simply there.
+		const opening = !!Y && !Y.live
+		const at = where(b)
+		const present = new Set()
+		let entering = 0
+		for (const it of items) {
+			present.add(it.id)
+			const p = L.pos.get(it.id)
+			let el = b.nodes.get(it.id)
+			let bd = b.bodies.get(it.id)
+			if (!el) {
+				el = document.createElement('div')
+				el.dataset.id = it.id
+				el.tabIndex = 0
+				el.setAttribute('role', 'button')
+				b.nodes.set(it.id, el)
+				b.field.append(el)
+				const card = el
+				const id = it.id
+				bd = body({ x: p.x, y: p.y, h: p.ph, s: 0.9, o: 0 }, (v) => drawCard(b, id, card, v), SPRING.layout, { s: 0.002, o: 0.01 })
+				b.bodies.set(it.id, bd)
+				// A card that comes from somewhere starts there: the pair a new folder was made from,
+				// or the button files were added with.
+				const own = spawn.get(it.id)
+				const r = own ?? (b === topBoard() ? dealt : null)
+				spawn.delete(it.id)
+				if (opening) jump(bd, { s: 1, o: 1 })
+				else if (r) {
+					const s = clamp(r.width / at.k / CW, 0.05, 1.2)
+					const [ox, oy] = pushed(b, p.x, p.y, p.h)
+					jump(bd, { x: (r.left - at.left) / at.k - ox - ((1 - s) * CW) / 2, y: (r.top - at.top) / at.k - oy - ((1 - s) * p.h) / 2, s, o: own ? 1 : 0 })
+				} else jump(bd, {})
+				bd.wait = state.motion && !opening ? Math.min(entering++ * 16, 320) : 0
+			}
+			const s = sig(it, b)
+			if (el.dataset.sig !== s) {
+				el.dataset.sig = s
+				const open = viewer.card === el || !!layerAt(b, it.id)
+				el.className = `card k-${kindOf(it)}${it.agent ? ' agent' : ''}${!sp && unseen(it) ? ' new' : ''}${sp === 'deleted' ? ' gone' : ''}${open ? ' opened' : ''}`
+				el.innerHTML = `<div class="lift"><div class="pv">${preview(it)}${sp === 'deleted' ? `<button class="restore" data-restore="${it.id}">Restore</button>` : ''}</div><div class="cap">${label(it, b)}</div></div>`
+				el.setAttribute('aria-label', aria(it))
+			}
+			aim(bd, { x: p.x, y: p.y, h: p.ph, s: 1, o: drag?.it.id === it.id ? 0.22 : 1 })
+		}
+		for (const [id, el] of b.nodes) {
+			if (present.has(id)) continue
+			b.nodes.delete(id)
+			const bd = b.bodies.get(id)
+			b.bodies.delete(id)
+			el.style.pointerEvents = 'none'
+			aim(bd, { s: 0.86, o: 0 }, () => el.remove())
+		}
+		b.none.hidden = items.length > 0
+		b.none.textContent = sp ? 'Nothing has been deleted.' : Y ? 'Nothing in here yet. Drop files in.' : 'Nothing here yet. Drop anything in: photos, PDFs, notes, tables, code.'
+		if (!Y) return
+		if (before) {
+			// What is in an open folder changed. The folder goes from the size it had to the size it
+			// needs, at the pace its cards move, instead of being the new size at once.
+			const after = reach(b)
+			const [was, is, off] = [roomFor(before), roomFor(after), now(Y.D)]
+			jump(Y.D, { x: off.x + before.x0 - after.x0, y: off.y + before.y0 - after.y0, w: off.w + was.w - is.w, h: off.h + was.h - is.h })
+			aim(Y.D, { x: 0, y: 0, w: 0, h: 0 })
+		}
+		drawLayer(Y)
+	}
+	function renderAll(fresh) {
+		if (!root.data) return
+		render(root, fresh)
+		for (const L of way()) if (layers.includes(L)) render(L.b)
+		drawChrome()
+		const input = document.querySelector('.cap input')
+		if (input && document.activeElement !== input) {
+			input.focus()
+			input.select()
+		}
+		if (state.open) {
+			const it = find(viewer.b, state.open.id)
+			if (!it) closeViewer()
+			else if (it.head !== state.open.head || it.name !== state.open.name) openViewer(it, null)
+			else state.open = it
+		}
+	}
+	// What is on screen besides the canvas: where you are, while a folder is open, and one line at
+	// the bottom that says how to begin or what is happening.
+	const MAC = /Mac|iPhone|iPad/.test(navigator.platform)
+	const fingers = matchMedia('(hover: none)')
+	function drawChrome() {
+		const d = root.data
+		if (!d) return
+		const here = topBoard().data ?? d
+		const sp = special(root)
+		const crumbs = sp ? [[1, ''], [0, 'Deleted']] : here.crumbs
+		let parts = crumbs.map(([id, name], i) =>
+			i === crumbs.length - 1
+				? `<span class="crumb" aria-current="page">${esc(name || 'Library')}</span>`
+				: `<button class="crumb" data-go="${id}"${sp ? '' : ` data-into="${id}"`} data-name="${esc(name || 'the library')}">${esc(name || 'Library')}</button>`,
+		)
+		// A long way down shows its two ends.
+		if (parts.length > 4) parts = [parts[0], '<span class="crumb">…</span>', ...parts.slice(-2)]
+		const path = $('path')
+		const html = parts.join('<span class="sl">›</span>')
+		if (path.dataset.say !== html) path.innerHTML = path.dataset.say = html
+		path.classList.toggle('off', crumbs.length < 2)
+		document.title = (sp ? 'Deleted' : here.folder.name || 'Library') + ' · Librarian'
+		const hint = $('hint')
+		const say = fingers.matches ? 'Find, add, or do anything' : `Type to find or do anything<span class="kbd">${MAC ? '⌘K' : 'Ctrl K'}</span>`
+		if (hint.dataset.say !== say) hint.innerHTML = hint.dataset.say = say
+		// With a pointer it is there only at rest. A finger has no keys, so there it stays.
+		hint.classList.toggle('off', !!state.note || (!fingers.matches && crumbs.length > 1))
+		$('note').textContent = state.note
+		$('note').hidden = !state.note
+	}
+
+	// Pointer on the canvas. A press that moves on a card carries the card; anywhere else it moves
+	// the view, whichever folder it is over. Two fingers on glass, or a pinch on a trackpad, change
+	// the size. A click on a board, beside what is on it, closes the folder that is open on it.
+
+	const pointers = new Map()
+	let press = null
+	let pinch = null
+	let drag = null
+	let playing = null // a video plays on its card while the pointer rests on it
+	const draggable = (b) => !special(b) && state.renaming == null
+	{
+		const el = root.el
+		const V = root.V
+		el.addEventListener('pointerdown', (e) => {
+			const b = boardOf(e.target) ?? root
+			if (e.button !== 0 || e.target.closest('input, button, a') || (b.layer && !b.layer.live)) return
+			pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+			if (pointers.size === 2) {
+				if (drag) endDrag(true)
+				clearTimeout(press?.timer)
+				press = null
+				const [p1, p2] = [...pointers.values()]
+				pinch = { far: Math.hypot(p1.x - p2.x, p1.y - p2.y), k: V.s.k.x }
+				return
+			}
+			const card = e.target.closest('.card')
+			press = { b, id: e.pointerId, x: e.clientX, y: e.clientY, el: card, name: !!e.target.closest('.nm'), mode: null, trail: [], held: e.pointerType !== 'touch' }
+			// A finger pans when it moves at once and picks a card up after resting on it.
+			if (!press.held && card) press.timer = setTimeout(() => press && !press.mode && ((press.held = true), card.classList.add('ready')), 240)
+			// A view that is coasting stops under the pointer. One that is on its way somewhere goes on.
+			if (V.free) {
+				jump(V, now(V))
+				V.free = false
+			}
+			el.setPointerCapture(e.pointerId)
+		})
+		el.addEventListener('pointermove', (e) => {
+			const p = pointers.get(e.pointerId)
+			if (p) Object.assign(p, { x: e.clientX, y: e.clientY })
+			if (pinch && pointers.size === 2) {
+				const [p1, p2] = [...pointers.values()]
+				return zoomTo(root, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2, (pinch.k * Math.hypot(p1.x - p2.x, p1.y - p2.y)) / pinch.far)
+			}
+			if (!press || e.pointerId !== press.id) return
+			const dx = e.clientX - press.x
+			const dy = e.clientY - press.y
+			if (!press.mode) {
+				if (Math.hypot(dx, dy) < 5) return
+				clearTimeout(press.timer)
+				press.mode = press.el && press.held && draggable(press.b) && startDrag(e) ? 'drag' : 'pan'
+				if (press.mode === 'pan') {
+					el.classList.add('pan')
+					jump(V, now(V))
+					Object.assign(press, { vx: V.s.x.x, vy: V.s.y.x })
+				}
+			}
+			if (press.mode === 'drag') return moveDrag(e)
+			const [x, y] = bound(root, press.vx + dx, press.vy + dy, V.s.k.x)
+			jump(V, { x, y })
+			press.trail.push([e.timeStamp, e.clientX, e.clientY])
+			if (press.trail.length > 6) press.trail.shift()
+		})
+		const release = (e) => {
+			pointers.delete(e.pointerId)
+			if (pointers.size < 2) pinch = null
+			if (!press || e.pointerId !== press.id) return
+			const p = press
+			press = null
+			clearTimeout(p.timer)
+			p.el?.classList.remove('ready')
+			el.classList.remove('pan')
+			if (p.mode === 'drag') return endDrag(e.type === 'pointercancel')
+			if (p.mode === 'pan') {
+				// Let go while moving, the view coasts on.
+				const first = p.trail[0]
+				const last_ = p.trail.at(-1)
+				if (!state.motion || !first || last_[0] - first[0] < 8 || e.timeStamp - last_[0] > 60) return
+				V.s.x.v = ((last_[1] - first[1]) / (last_[0] - first[0])) * 1000
+				V.s.y.v = ((last_[2] - first[2]) / (last_[0] - first[0])) * 1000
+				if (Math.hypot(V.s.x.v, V.s.y.v) < 160) return
+				V.free = true
+				return wake(V)
+			}
+			if (e.type !== 'pointerup') return
+			if (p.el) return activate(p.b, p.el, p.name)
+			// Beside everything on this board: what is open on it closes.
+			for (const L of kids(p.b)) fold(L)
+			if (document.activeElement?.closest?.('.card')) document.activeElement.blur()
+		}
+		el.addEventListener('pointerup', release)
+		el.addEventListener('pointercancel', release)
+		el.addEventListener(
+			'wheel',
+			(e) => {
+				e.preventDefault()
+				const line = e.deltaMode ? 32 : 1
+				if (e.ctrlKey || e.metaKey) return zoomTo(root, e.clientX, e.clientY, V.s.k.x * Math.exp(-e.deltaY * line * 0.01))
+				const sideways = e.shiftKey && !e.deltaX
+				const [x, y] = bound(root, V.s.x.x - (sideways ? e.deltaY : e.deltaX) * line, V.s.y.x - (sideways ? 0 : e.deltaY) * line, V.s.k.x)
+				V.free = false
+				jump(V, { x, y })
+			},
+			{ passive: false },
+		)
+		// Safari reports a trackpad pinch as a gesture of its own.
+		let gesture = 1
+		el.addEventListener('gesturestart', (e) => {
+			e.preventDefault()
+			gesture = V.s.k.x
+		})
+		el.addEventListener('gesturechange', (e) => {
+			e.preventDefault()
+			zoomTo(root, e.clientX, e.clientY, gesture * e.scale)
+		})
+		root.field.addEventListener('pointerover', (e) => {
+			const card = e.target.closest('.k-video')
+			if (!card || !state.motion || drag || e.pointerType === 'touch' || playing?.el === card) return
+			const cb = boardOf(card)
+			const it = cb && find(cb, Number(card.dataset.id))
+			if (!it) return
+			clearTimeout(playing?.timer)
+			playing?.video?.remove()
+			playing = { el: card, timer: setTimeout(() => {
+				const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, src: fileURL(it) })
+				playing.video = video
+				card.querySelector('.pv').insertBefore(video, card.querySelector('.play'))
+				video.play().catch(() => video.remove())
+			}, 220) }
+		})
+		root.field.addEventListener('pointerout', (e) => {
+			if (!playing || playing.el.contains(e.relatedTarget)) return
+			clearTimeout(playing.timer)
+			playing.video?.remove()
+			playing = null
+		})
+	}
+
+	// Dragging. The card stays in its place, faded, while a copy follows the pointer on a spring and
+	// leans into the movement. Let go over a board, it stays where it was let go. A folder, or a part
+	// of the path, takes it. Rested on another file for a moment, the two become a folder.
+
+	const ghost = $('ghost')
+	let lean = 0
+	const G = body({ x: 0, y: 0, s: 1, o: 1 }, (v) => {
+		lean += (clamp(G.s.x.v * 0.012, -9, 9) - lean) * 0.2
+		ghost.style.transform = `translate(${v.x}px,${v.y}px) rotate(${lean.toFixed(2)}deg) scale(${v.s})`
+		ghost.style.opacity = v.o
+	}, SPRING.follow, { s: 0.002, o: 0.01 })
+	function startDrag(e) {
+		const { b, el } = press
+		const it = find(b, Number(el.dataset.id))
+		if (!it) return false
+		root.fit = null
+		const lift = el.querySelector('.lift')
+		const r = lift.getBoundingClientRect()
+		const K = r.width / CW // how large the card is drawn where it is picked up
+		ghost.innerHTML = `<div style="width:${CW}px;transform:scale(${K});transform-origin:0 0;--ph:${el.style.getPropertyValue('--ph')}"></div><span class="say" hidden></span>`
+		ghost.firstChild.className = [...el.classList].filter((c) => c.startsWith('k-') || c === 'agent' || c === 'new').join(' ')
+		ghost.firstChild.append(lift.cloneNode(true))
+		Object.assign(ghost.style, { width: r.width + 'px', height: r.height + 'px' })
+		ghost.hidden = false
+		drag = { it, el, b, K, ox: press.x - r.left, oy: press.y - r.top, at: { x: e.clientX, y: e.clientY }, rest: { x: e.clientX, y: e.clientY }, over: null, dwell: 0 }
+		lean = 0
+		jump(G, { x: r.left, y: r.top, s: 1, o: 1 })
+		aim(G, { x: e.clientX - drag.ox, y: e.clientY - drag.oy, s: 1.05 })
+		aim(b.bodies.get(it.id), { o: 0.22, s: 0.97 })
+		document.body.classList.add('dragging')
+		return true
+	}
+	function mark(over) {
+		over.armed = true
+		over.el.classList.add('target')
+		const say = ghost.querySelector('.say')
+		say.textContent = over.say
+		say.hidden = false
+		const bd = over.it && over.b.bodies.get(over.it.id)
+		if (bd) aim(bd, { s: 1.06 })
+	}
+	function unmark(over) {
+		if (!over) return
+		over.el.classList.remove('target')
+		const say = ghost.querySelector('.say')
+		if (say) say.hidden = true
+		const bd = over.it && over.b.bodies.get(over.it.id)
+		if (bd) aim(bd, { s: 1 })
+	}
+	function moveDrag(e) {
+		const d = drag
+		d.at = { x: e.clientX, y: e.clientY }
+		aim(G, { x: e.clientX - d.ox, y: e.clientY - d.oy })
+		const under = document.elementFromPoint(e.clientX, e.clientY)
+		const card = under?.closest('.card')
+		const place = under?.closest('[data-into]')
+		let over = null
+		if (card && card !== d.el) {
+			const cb = boardOf(card)
+			const it = cb && !special(cb) && find(cb, Number(card.dataset.id))
+			if (it) over = { el: card, it, b: cb, key: 'c' + it.id, say: it.kind === 'folder' ? `put in ${it.name}` : `new folder with ${it.name}`, now: it.kind === 'folder' }
+		} else if (place && Number(place.dataset.into) !== d.it.parent && Number(place.dataset.into) !== d.it.id) {
+			over = { el: place, into: Number(place.dataset.into), key: 'p' + place.dataset.into, say: `move to ${place.dataset.name}`, now: true }
+		}
+		const moved = Math.hypot(e.clientX - d.rest.x, e.clientY - d.rest.y) > 14
+		if (over?.key === d.over?.key && (!over || d.over.armed || !moved)) return
+		// A folder takes a card as soon as it is over it. Another file takes one only when it rests there.
+		unmark(d.over)
+		clearTimeout(d.dwell)
+		d.over = over
+		d.rest = d.at
+		if (!over) return
+		if (over.now) mark(over)
+		else d.dwell = setTimeout(() => drag === d && d.over === over && mark(over), 520)
+	}
+	// The first time something is put somewhere on a board that was laid out for you, everything on
+	// it keeps the place you see it in. Returns those places for the relay.
+	function settle(b) {
+		if (b === root) root.fit = null
+		if (b.layout.arranged || special(b)) return []
+		const out = []
+		for (const it of b.data.items) {
+			const p = b.layout.pos.get(it.id)
+			if (!p) continue
+			Object.assign(it, { x: Math.round(p.x), y: Math.round(p.y) })
+			out.push([it.id, it.x, it.y])
+		}
+		return out
+	}
+	function endDrag(cancelled) {
+		const d = drag
+		if (!d) return
+		drag = null
+		clearTimeout(d.dwell)
+		document.body.classList.remove('dragging')
+		unmark(d.over)
+		const clear = () => {
+			ghost.hidden = true
+			ghost.innerHTML = ''
+		}
+		const back = () => {
+			const bd = d.b.bodies.get(d.it.id)
+			if (bd) aim(bd, { o: 1, s: 1 })
+			if (!d.el.isConnected) return clear()
+			const r = d.el.querySelector('.lift').getBoundingClientRect()
+			aim(G, { x: r.left, y: r.top, s: 1 }, clear)
+		}
+		if (cancelled) return back()
+		const it = d.it
+		const over = d.over?.armed ? d.over : null
+		if (over) {
+			const t = over.el.getBoundingClientRect()
+			aim(G, { x: t.left + t.width / 2 - ghost.offsetWidth / 2, y: t.top + t.height / 2 - ghost.offsetHeight / 2, s: 0.2, o: 0 }, clear)
+			if (over.into) return act(() => api.post('/api/move', { id: it.id, parent: over.into }), `Moved ${it.name} to ${over.el.dataset.name}.`)
+			if (over.it.kind === 'folder') return act(() => api.post('/api/move', { id: it.id, parent: over.it.id }), `Put ${it.name} in ${over.it.name}.`)
+			const tb = over.b
+			const at = tb.layout.pos.get(over.it.id)
+			const places = settle(tb)
+			return act(async () => {
+				if (places.length) await api.post('/api/place', { spots: places })
+				const made = await api.post('/api/mkdir', { parent: tb.id, name: 'New folder', x: Math.round(at.x), y: Math.round(at.y), children: [over.it.id, it.id] })
+				spawn.set(made.id, t)
+				state.renaming = made.id
+				state.note = 'Folder made. Type a name, then press Enter.'
+			})
+		}
+		// Let go over a board, whichever folder's it is, it is on that board, there.
+		const tb = boardOf(document.elementFromPoint(d.at.x, d.at.y))
+		if (!tb?.data || special(tb) || (tb.layer && !tb.layer.live)) return back()
+		const at = where(tb)
+		const let_go = [(d.at.x - at.left) / at.k - d.ox / d.K, (d.at.y - at.top) / at.k - d.oy / d.K]
+		const [x, y] = unpush(tb, let_go[0], let_go[1], tall(it)).map(Math.round)
+		const places = settle(tb)
+		const stays = d.b === tb && it.parent === tb.id
+		if (stays) {
+			Object.assign(it, { x, y })
+			places.splice(0, places.length, ...places.filter((s) => s[0] !== it.id), [it.id, x, y])
+		} else {
+			// It comes from somewhere else: the Inbox, or another folder's board.
+			for (const from of [d.b.data.items, d.b.data.inbox?.items ?? []]) if (from.includes(it)) from.splice(from.indexOf(it), 1)
+			tb.data.items.push(Object.assign(it, { x, y, parent: tb.id }))
+		}
+		// What is seen is where it is: the card is there at once, under the copy, which fades.
+		render(d.b)
+		if (tb !== d.b) render(tb)
+		const bd = tb.bodies.get(it.id)
+		if (bd) {
+			// Let go in the room an open folder has made, which is no place of its own, it goes on from
+			// there to the nearest place that is.
+			const [px, py] = pushed(tb, x, y, tall(it))
+			jump(bd, { x: let_go[0] - px, y: let_go[1] - py, h: tb.layout.pos.get(it.id).ph, s: 1, o: 1 })
+			aim(bd, { x, y })
+		}
+		tb.field.append(tb.nodes.get(it.id))
+		aim(G, { x: d.at.x - d.ox, y: d.at.y - d.oy, s: at.k / d.K, o: 0 }, clear)
+		act(async () => {
+			if (places.length) await api.post('/api/place', { spots: places })
+			if (!stays) await api.post('/api/move', { id: it.id, parent: tb.id, x, y })
+		})
+	}
+
+	// Opening. A file's preview grows out of the card it is on, over the canvas, and goes back into
+	// it. A folder opens on the canvas itself: its card becomes the folder, what the card showed
+	// small grows to its real size where it is, and the board around it moves aside. Clicking
+	// beside either sends it back.
+
+	function activate(b, el, onName) {
+		const it = find(b, Number(el.dataset.id))
+		if (!it || state.renaming === it.id || special(b) === 'deleted') return
+		if (it.kind !== 'folder') return openViewer(it, el, b)
+		if (onName && draggable(b)) {
+			state.renaming = it.id
+			return render(b)
+		}
+		unfold(it, b)
+		sync()
+	}
+	const rectOf = (el) => (el?.isConnected ? el.querySelector('.pv').getBoundingClientRect() : null)
+	const onScreen = (r) => r && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight
+	// Draws an open folder as far open as it is. Its frame goes from the card's picture to the room
+	// it needs. What is in it keeps its arrangement and goes from the size the card drew it at to
+	// its real size. Then the board it is on is drawn again, because the room on it has changed.
+	function drawLayer(L) {
+		const p = L.P.s.p.x
+		const q = clamp(p, 0, 1)
+		const r = reach(L.b)
+		const off = now(L.D)
+		const full = roomFor(r)
+		L.w = Math.max(1, mix(CW, full.w + off.w, p))
+		L.h = Math.max(1, mix(L.ph, full.h + off.h, p))
+		Object.assign(L.el.style, { width: L.w + 'px', height: L.h + 'px', borderRadius: mix(20, 28, q) + 'px' })
+		L.el.style.setProperty('--p', q)
+		const m = fit(r, CW, L.ph, 14, 0.42) // how the card draws it
+		const k = mix(m.k, 1, p)
+		jump(L.b.V, { k, x: mix(m.x + r.x0 * m.k, PAD, p) - (r.x0 + off.x) * k, y: mix(m.y + r.y0 * m.k, PAD, p) - (r.y0 + off.y) * k })
+		redraw(L.under)
+	}
+	function drawHead(L) {
+		const d = L.b.data
+		const head = L.el.querySelector('.sh')
+		if (head.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return
+		head.innerHTML = `<input class="sname" value="${esc(d.folder.name)}" size="${Math.max(3, d.folder.name.length)}" aria-label="Folder name" maxlength="120" spellcheck="false"><span class="ct">${d.items.length}</span>`
+		L.el.setAttribute('aria-label', `Folder ${d.folder.name}`)
+	}
+	function unfold(it, under) {
+		const at = under.layout.pos.get(it.id)
+		if (!at || under.layer?.closing) return
+		let L = layerAt(under, it.id)
+		if (L && !L.closing) return
+		// One folder is open on a board at a time: the others on this one close as this one opens.
+		for (const other of kids(under)) if (other !== L) fold(other, true)
+		if (L) L.closing = false // still closing: it turns round from where it is
+		else {
+			const el = document.createElement('section')
+			let depth = 0
+			for (let b = under; b.layer; b = b.layer.under) depth++
+			el.className = depth % 2 ? 'sheet odd' : 'sheet'
+			el.dataset.board = it.id
+			el.setAttribute('role', 'group')
+			el.innerHTML = '<header class="sh"></header><div class="frame"><div class="field"></div><p class="none" hidden></p></div>'
+			under.field.append(el)
+			// The card already has what is inside, so there is something to show before the relay answers.
+			const seed = { folder: { id: it.id, name: it.name, path: join(under.data.folder.path, it.name) }, items: it.inside ?? [], crumbs: [...under.data.crumbs, [it.id, it.name]] }
+			const b = makeBoard(it.id, el.querySelector('.frame'), seed)
+			const made = (L = b.layer = { b, id: it.id, under, el, ph: at.ph, w: CW, h: at.ph, rest: null, closing: false, live: false })
+			L.P = body({ p: 0 }, () => drawLayer(made), SPRING.open, { p: 0.0004 })
+			L.D = body({ x: 0, y: 0, w: 0, h: 0 }, () => drawLayer(made), SPRING.layout)
+			layers.push(L)
+			drawHead(L)
+			render(b)
+			under.nodes.get(it.id)?.classList.add('opened')
+			jump(L.P, { p: 0 })
+		}
+		stale()
+		const opened = L
+		aim(L.P, { p: 1 }, () => arrive(opened))
+		reveal(L)
+		drawChrome()
+		load()
+	}
+	function arrive(L) {
+		L.live = true
+		L.el.classList.add('live')
+	}
+	// Closes a folder and every folder open in it. They go back into their cards together. `partOf`
+	// says the closing is a step of going somewhere else, which is one step in the browser's history.
+	function fold(L = topLayer(), partOf = false) {
+		if (!L || L.closing) return
+		const close = (Y) => {
+			for (const kid of kids(Y.b)) close(kid)
+			if (Y.closing) return
+			if (state.open && viewer.b === Y.b) closeViewer()
+			Y.closing = true
+			Y.live = false
+			Y.el.classList.remove('live')
+			aim(Y.P, { p: 0 }, () => drop(Y))
+		}
+		close(L)
+		stale()
+		if (!way().length) {
+			if (home && viewIs(home.to)) aim(root.V, home.from)
+			home = null
+		}
+		if (!partOf) sync()
+		drawChrome()
+	}
+	// Takes a folder that has closed, or has nowhere to be, off the canvas.
+	function drop(L) {
+		if (!layers.includes(L)) return
+		for (const kid of kids(L.b)) drop(kid)
+		layers.splice(layers.indexOf(L), 1)
+		boards.delete(L.b.id)
+		for (const bd of [L.P, L.D, L.b.V, ...L.b.bodies.values()]) live.delete(bd)
+		L.el.remove()
+		stale()
+		if (state.open && viewer.b === L.b) closeViewer()
+		const card = L.under.nodes.get(L.id)
+		card?.classList.remove('opened')
+		redraw(L.under)
+		if (card?.isConnected && document.activeElement === document.body) card.focus({ preventScroll: true })
+	}
+	// The address names the folder on top, so a reload or a shared link opens the same place.
+	function sync() {
+		const id = topBoard().id
+		if ((Number(location.hash.slice(1)) || 1) !== id) history.pushState(null, '', id === 1 ? location.pathname + location.search : '#' + id)
+	}
+	// Shows a folder: what is open and not on the way to it closes, and the rest of the way opens.
+	async function go(id) {
+		if (state.deleted) {
+			state.deleted = null
+			renderAll(true)
+		}
+		if (id === topBoard().id) return
+		let path = []
+		if (id !== 1) {
+			const d = await api.get(`/api/folder/${id}`).catch(() => null)
+			if (!d) return toast('That folder is not there any more.')
+			path = d.crumbs.slice(1).filter(([fid]) => fid !== root.data.inbox?.id)
+		}
+		const open = way()
+		let n = 0
+		while (n < open.length && n < path.length && open[n].b.id === path[n][0]) n++
+		if (open[n]) fold(open[n], true)
+		let under = n ? open[n - 1].b : root
+		for (const [fid] of path.slice(n)) {
+			// The card of the folder above shows only the first things in it, so the rest is asked for.
+			const there = () => find(under, fid) && under.layout.pos.has(fid)
+			for (let tries = 0; tries < 2 && !there(); tries++) await load()
+			if (!there()) return toast('That folder is not there any more.')
+			unfold(find(under, fid), under)
+			under = boards.get(fid)
+			if (!under) break
+		}
+		sync()
+	}
+
+	// An open file. Its box grows from the card's preview to the middle of the window. Inside, the
+	// file is drawn once at its full size and scaled with the box, under the card's own picture of
+	// it, which fades as the box grows, so nothing is cut or laid out again on the way.
+
+	const viewer = { card: null, from: null, at: null, b: null }
+	const P = body({ p: 0 }, drawViewer, SPRING.open, { p: 0.0004 })
+	function place() {
+		const g = (viewer.at = geometry(state.open))
+		Object.assign(info.style, { left: g.info.left + 'px', top: g.info.top + 'px', width: g.info.w + 'px', height: g.info.h + 'px' })
+		pageEl.style.width = g.w + 'px'
+	}
+	function drawViewer({ p }) {
+		const g = viewer.at
+		if (!g) return
+		const f = viewer.from
+		const q = clamp(p, 0, 1)
+		const r = f ? { left: mix(f.left, g.left, p), top: mix(f.top, g.top, p), w: Math.max(1, mix(f.width, g.w, p)), h: Math.max(1, mix(f.height, g.h, p)) } : g
+		const s = r.w / g.w
+		Object.assign(stage.style, { left: r.left + 'px', top: r.top + 'px', width: r.w + 'px', height: r.h + 'px', opacity: f ? 1 : q, transform: f ? '' : `scale(${0.97 + 0.03 * q})` })
+		stage.style.setProperty('--q', q)
+		pageEl.style.height = r.h / s + 'px'
+		pageEl.style.transform = s === 1 ? '' : `scale(${s})`
+		const cover = f ? clamp(1 - (q - 0.1) / 0.5, 0, 1) : 0
+		posterEl.hidden = cover === 0
+		posterEl.style.opacity = cover
+		posterEl.style.transform = `scale(${r.w / CW})`
+		// What is known about the file stays at the edge of the box.
+		info.style.opacity = clamp((p - 0.5) / 0.5, 0, 1)
+		info.style.transform = innerWidth < 760 ? `translateY(${r.top + r.h - g.top - g.h}px)` : `translateX(${r.left + r.w - g.left - g.w}px)`
+		$('veil').style.opacity = q
+	}
+	// el is the card it opens from. With no card, it changes in place.
+	function openViewer(it, el, b = viewer.b ?? root) {
+		const stepping = !!state.open
+		state.open = it
+		stage.querySelectorAll('video, audio').forEach((v) => v.pause())
+		viewer.card?.classList.remove('opened')
+		const card = el ?? b.nodes.get(it.id) ?? null
+		// Opened again while it is still closing, it turns around from where it is.
+		const turning = !stepping && !$('viewer').hidden && viewer.card === card
+		viewer.card = card
+		viewer.b = b
+		$('viewer').hidden = false
+		document.body.classList.add('viewing')
+		nearby = new Map(list(b).map((o) => [o.name, o]))
+		place()
+		stage.className = stepping ? 'swap' : 'moving'
+		pageEl.innerHTML = stageHTML(it)
+		posterEl.innerHTML = `<div class="pv" style="--ph:${Math.round(CW / ratio(it))}px">${preview(it)}</div>`
+		info.innerHTML = infoHTML(it)
+		const from = rectOf(card)
+		viewer.from = !stepping && onScreen(from) ? from : null
+		if (stepping) jump(P, { p: 1 })
+		else {
+			if (!turning) jump(P, { p: 0 })
+			aim(P, { p: 1 }, () => {
+				viewer.from = null
+				stage.className = ''
+			})
+		}
+		card?.classList.add('opened')
+		info.querySelector('.x').focus({ preventScroll: true })
+		fill(it)
+		sawIt(it)
+	}
+	function closeViewer() {
+		if (!state.open) return
+		state.open = null
+		stage.querySelectorAll('video, audio').forEach((v) => v.pause())
+		document.body.classList.remove('viewing')
+		const card = viewer.card
+		const to = rectOf(card)
+		viewer.from = onScreen(to) ? to : null
+		stage.className = 'moving'
+		aim(P, { p: 0 }, () => {
+			if (state.open) return
+			$('viewer').hidden = true
+			pageEl.innerHTML = posterEl.innerHTML = info.innerHTML = ''
+			stage.className = ''
+			card?.classList.remove('opened')
+			viewer.card = null
+			nearby = null
+			if (card?.isConnected) card.focus({ preventScroll: true })
+		})
+	}
+	$('veil').addEventListener('click', closeViewer)
+
+	function rename(it, to) {
+		const name = to.trim()
+		if (!it || !name || name === it.name) return load()
+		return act(() => api.post('/api/move', { id: it.id, name }))
+	}
+	document.addEventListener('change', (e) => {
+		const t = e.target
+		if (t.classList.contains('title')) return rename(state.open, t.value)
+		const L = t.classList.contains('sname') && layers.findLast((Y) => Y.el.contains(t))
+		if (L) rename({ id: L.b.id, name: L.b.data.folder.name }, t.value)
+	})
+	function remove(b, id) {
+		const it = find(b, id)
+		if (!it) return
+		if (state.open?.id === id) closeViewer()
+		const inside = it.kind === 'folder' && it.count ? ` and the ${plural(it.count, 'item')} in it` : ''
+		return act(() => api.post('/api/delete', { id }), () => ({ text: `Deleted ${it.name}${inside}.`, undo: () => act(() => api.post('/api/restore', { id }), `Brought back ${it.name}.`) }))
+	}
+	function commitName() {
+		const input = document.querySelector('.cap input')
+		const id = state.renaming
+		if (id == null) return
+		state.renaming = null
+		state.note = ''
+		rename(everyBoard().map((b) => find(b, id)).find(Boolean), input?.value ?? '')
+	}
+	// Lays a board out in columns again and keeps it that way.
+	function tidy(b = topBoard()) {
+		if (special(b) || !b.data?.items.length || (b.layer && !b.layer.live)) return
+		const was = b.layout.arranged ? b.data.items.map((it) => [it.id, it.x ?? Math.round(b.layout.pos.get(it.id).x), it.y ?? Math.round(b.layout.pos.get(it.id).y)]) : null
+		const L = spots(b.data.items, [], b.id, 'columns')
+		const places = b.data.items.map((it) => [it.id, (it.x = Math.round(L.pos.get(it.id).x)), (it.y = Math.round(L.pos.get(it.id).y))])
+		render(b)
+		// The library is fitted to the window again; an open folder is kept in sight.
+		const refit = () => (b === root ? aim(root.V, (root.fit = fitted(root))) : boards.get(b.id) === b && reveal(b.layer))
+		refit()
+		act(() => api.post('/api/place', { spots: places }), { text: 'Tidied into columns.', undo: was && (() => act(() => api.post('/api/place', { spots: was })).then(refit)) })
+	}
+	// The nearest place to x, y where a card that size covers nothing that is already on the board.
+	function clearSpot(b, x, y, w = CW, h = Math.round(CW / SHAPE.folder) + CAP) {
+		const taken = [...b.layout.pos.values()]
+		const free = (px, py) => !taken.some((p) => px < p.x + CW + 20 && px + w + 20 > p.x && py < p.y + p.h + 20 && py + h + 20 > p.y)
+		for (let ring = 0; ring < 60; ring++) {
+			let best = null
+			for (let i = -ring; i <= ring; i++)
+				for (const [dx, dy] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
+					const far = Math.hypot(dx, dy)
+					if ((!best || far < best[2]) && free(x + dx * 40, y + dy * 40)) best = [x + dx * 40, y + dy * 40, far]
+				}
+			if (best) return [Math.round(best[0]), Math.round(best[1])]
+		}
+		return [Math.round(x), Math.round(y)]
+	}
+	// A new, empty folder as near the middle of what is in view as there is room for it. In an open
+	// folder that is no further than just outside its own things, so the folder does not grow to
+	// wherever the window happens to be looking.
+	function newFolder(b = topBoard()) {
+		if (special(b) || !b.data || (b.layer && !b.layer.live)) return
+		const at = where(b)
+		const places = settle(b)
+		let [x, y] = unpush(b, (innerWidth / 2 - at.left) / at.k - CW / 2, (innerHeight / 2 - at.top) / at.k - 110, Math.round(CW / SHAPE.folder) + CAP)
+		const box = b.layout.box
+		if (b.layer) [x, y] = [clamp(x, box.x0, box.x1 + GAP), clamp(y, box.y0, box.y1 + GAP)]
+		;[x, y] = clearSpot(b, x, y)
+		act(async () => {
+			if (places.length) await api.post('/api/place', { spots: places })
+			const made = await api.post('/api/mkdir', { parent: b.id, name: 'New folder', x, y })
+			state.renaming = made.id
+			state.note = 'Folder made. Type a name, then press Enter.'
+		})
+	}
+
+
+	function geometry(it) {
+		const k = kindOf(it)
+		const vw = innerWidth
+		const vh = innerHeight
+		const narrow = vw < 760
+		const pad = narrow ? 10 : clamp(vw * 0.04, 24, 56)
+		const iw = narrow ? vw - 2 * pad : 272
+		const w0 = narrow ? vw - 2 * pad : vw - iw - 2 * pad
+		const h0 = narrow ? Math.round(vh * 0.56) : vh - 2 * pad
+		let w = Math.min(w0, k === 'md' || k === 'text' ? 760 : k === 'pdf' ? 860 : 1040)
+		let h = h0
+		if (k === 'image' || k === 'video') {
+			const r = ratio(it)
+			w = Math.min(w0, h0 * r)
+			h = w / r
+		} else if (k === 'audio' || k === 'other') {
+			w = Math.min(w0, 460)
+			h = Math.min(h0, 280)
+		}
+		const left = narrow ? pad : Math.max(pad, (vw - w - iw) / 2)
+		const top = narrow ? pad : (vh - h) / 2
+		const ih = narrow ? vh - h - 3 * pad : Math.min(vh - 2 * pad, Math.max(h, 440))
+		return { left, top, w, h, info: narrow ? { left: pad, top: top + h + pad, w: iw, h: ih } : { left: left + w, top: clamp(top, pad, vh - pad - ih), w: iw, h: ih } }
+	}
+	function stageHTML(it) {
+		const k = kindOf(it)
+		const src = fileURL(it)
+		const cover = it.cover === 'image' && !failed.has(it.head) ? coverURL(it) : ''
+		if (k === 'image') return `<img class="full" alt="${esc(it.name)}" src="${src}"${cover ? ` style="background-image:url('${cover}')"` : ''}>`
+		if (k === 'video') return `<video class="full" controls autoplay playsinline${cover ? ` poster="${cover}"` : ''} src="${src}"></video>`
+		if (k === 'audio') return `<div class="slab big"><b>${esc(ext(it.name))}</b><audio controls autoplay src="${src}"></audio></div>`
+		if (k === 'pdf') return `<div class="scroll pdf" id="vbody" tabindex="0"><div class="pg" style="aspect-ratio:${ratio(it).toFixed(4)}">${cover ? `<img alt="Page 1" src="${cover}">` : ''}</div></div>`
+		if (TEXTY.has(k)) return `<div class="scroll sel ${k}" id="vbody" tabindex="0">${text(it, whole(it.peek ?? ''), false)}</div>`
+		return `<div class="slab big"><b>${esc(ext(it.name))}</b><span>${size(it.size)}</span><a class="btn" href="${src}&download=1">download</a></div>`
+	}
+	function infoHTML(it) {
+		const k = kindOf(it)
+		const path = pathOf(it)
+		const src = fileURL(it)
+		const files = shown().filter((x) => x.kind !== 'folder')
+		const facts = [['Kind', k === 'code' ? `${ext(it.name)} source` : (KIND[k] ?? it.mime)], ['Size', size(it.size)], ['Added', when(it.mtime)], ['By', who(it) || 'you'], ['In', dir(path)]]
+		return `<div class="bar"><input class="title" value="${esc(it.name)}" aria-label="Name" maxlength="120" spellcheck="false"><button class="x" data-act="close" aria-label="Close" title="Close (esc)">✕</button></div>
+			<dl class="facts" id="facts">${facts.map(([name, value]) => `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
+			<button class="copy" data-act="copy" data-copy="${esc(path)}" title="An agent reads this file with: librarian read &quot;${esc(path)}&quot;"><code>&lrm;${esc(path)}</code><span>Copy path</span></button>
+			<div class="acts"><a href="${src}&download=1">Download</a><a href="${src}" target="_blank" rel="noopener">Open in a tab</a><button class="bad" data-act="delete">Delete</button></div>
+			<div class="sec">History</div>
+			<div id="hist"></div>
+			<div class="steps"><button data-act="prev" aria-label="Previous file"><span class="kbd">←</span></button><span>${files.findIndex((x) => x.id === it.id) + 1} of ${files.length}</span><button data-act="next" aria-label="Next file"><span class="kbd">→</span></button></div>`
+	}
+	async function fill(it) {
+		const k = kindOf(it)
+		const still = () => state.open === it
+		if (k === 'pdf') {
+			const r = await api.get(`/api/pages/${it.id}`).catch(() => null)
+			if (!still() || !r) return
+			$('vbody').innerHTML = r.pages.map(([w, h], n) => `<div class="pg" style="aspect-ratio:${w}/${h}"><img alt="Page ${n + 1}" loading="lazy" decoding="async" src="/api/page/${it.id}/${n}?v=${it.head}"></div>`).join('')
+			$('facts').insertAdjacentHTML('beforeend', `<dt>pages</dt><dd>${r.pages.length}</dd>`)
+		} else if (TEXTY.has(k)) {
+			const got = await fetch(fileURL(it), { headers: { Range: `bytes=0-${READ - 1}` } })
+				.then((r) => (r.ok ? r.text() : null))
+				.catch(() => null)
+			if (!still()) return
+			if (got == null) $('vbody').insertAdjacentHTML('beforeend', '<p class="cut">The rest of this file could not be read.</p>')
+			else $('vbody').innerHTML = text(it, got, it.size > READ)
+		}
+		const versions = await api.get(`/api/history/${it.id}`).catch(() => [])
+		if (!still() || !$('hist')) return
+		$('hist').innerHTML = versions
+			.map((v) => `<div class="ver"><span>${when(v.created)} · ${esc(by(v.author, v.agent))} · ${size(v.size)}${v.current ? ' · current' : ''}</span>${v.current ? '' : `<a href="/api/file/${it.id}?version=${v.id}" target="_blank" rel="noopener">View</a><button data-version="${v.id}">Restore</button>`}</div>`)
+			.join('')
+	}
+	function step(by) {
+		const files = shown().filter((x) => x.kind !== 'folder')
+		const next = files[files.findIndex((x) => x.id === state.open.id) + by]
+		if (next) openViewer(next, null)
+	}
+
+	let toastTimer
+	function toast(note) {
+		const { text, undo } = typeof note === 'string' ? { text: note } : note
+		const el = $('toast')
+		el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>Undo</button>' : ''}`
+		el.hidden = false
+		if (undo)
+			el.querySelector('button').onclick = () => {
+				el.hidden = true
+				undo()
+			}
+		clearTimeout(toastTimer)
+		toastTimer = setTimeout(() => (el.hidden = true), undo ? 9000 : 5000)
+	}
+
+	// Clicks and keys
+
+	document.addEventListener('click', (e) => {
+		const t = e.target
+		const what = t.closest('[data-act]')?.dataset.act
+		if (what === 'close') return closeViewer()
+		if (what === 'delete') return remove(viewer.b, state.open.id)
+		if (what === 'prev' || what === 'next') return step(what === 'next' ? 1 : -1)
+		if (what === 'copy') {
+			const path = t.closest('[data-copy]').dataset.copy
+			return navigator.clipboard.writeText(path).then(() => toast(`Copied ${path}. An agent reads it with: librarian read "${path}"`), () => toast('This browser did not allow copying.'))
+		}
+		const other = t.closest('[data-open]')
+		if (other) {
+			e.preventDefault()
+			const it = find(viewer.b, Number(other.dataset.open))
+			return it && openViewer(it, null)
+		}
+		if (t.dataset.version) return act(() => api.post('/api/restore', { id: state.open.id, version: Number(t.dataset.version) }), 'That version is current again, saved as a new version.')
+		if (t.dataset.restore) return act(() => api.post('/api/restore', { id: Number(t.dataset.restore) }), (it) => `Brought back ${it.path}.`)
+		const to = t.closest('[data-go]')
+		if (to) return go(Number(to.dataset.go))
+	})
+	// The field. Anything typed on the canvas, or ⌘K, opens it. It finds files by their names and
+	// by what is in them, goes to folders, and runs the few commands there are, so that nothing
+	// else has to be on screen.
+
+	const qEl = $('q')
+	const rowsEl = $('rows')
+	if (innerWidth < 520) qEl.placeholder = 'Find or do anything'
+	let found = { q: '', items: [] } // what the relay found, and for which words
+	let recent = []
+	let picks = [] // the rows as they are drawn
+	let sel = 0 // the row that Enter takes
+	let asked = 0
+	let pending = null // the search that is on its way
+	let back = null // what had the keys before the field did
+
+	async function showDeleted() {
+		if (layers.length) await go(1)
+		state.deleted = await api.get('/api/deleted').catch(() => [])
+		await probe(list(root))
+		renderAll(true)
+	}
+	function connect() {
+		$('mcpurl').textContent = location.origin + '/mcp'
+		$('how').showModal()
+	}
+	function commands() {
+		const here = topLayer() ? `in ${topBoard().data.folder.name}` : ''
+		const off = !!state.deleted
+		return [
+			{ say: 'New folder', more: here, off, run: () => newFolder() },
+			{ say: 'Tidy this board', also: 'arrange columns clean', more: here, off, run: () => tidy() },
+			{ say: 'Add files…', also: 'upload', more: here, off, run: () => $('pick').click() },
+			{ say: 'See everything', also: 'zoom out fit all', run: () => aim(root.V, fitted(root, true)) },
+			state.deleted ? { say: 'Back to the library', also: 'deleted', run: () => go(1) } : { say: 'Show deleted', also: 'trash bin restore', run: showDeleted },
+			{ say: 'Connect an agent…', also: 'mcp claude', run: connect },
+		].filter((c) => !c.off)
+	}
+	const wordsOf = (s) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+	// Where a thing is seen. What is in the Inbox is on the library's board.
+	const placeOf = (it) => dir(it.path ?? '/').replace(/^\/Inbox(?=\/|$)/, '').slice(1).replaceAll('/', ' › ') || 'Library'
+	function thing(it) {
+		const k = kindOf(it)
+		const icon = k === 'folder' ? '<span class="pi folder"></span>' : drawn(k) && !failed.has(it.head) ? `<span class="pi"><img alt="" loading="lazy" decoding="async" src="${thumb(it)}"></span>` : '<span class="pi lines"></span>'
+		// What was found in a file is shown when its name alone does not say why it is here.
+		const named = wordsOf(qEl.value).every((w) => it.name.toLowerCase().includes(w))
+		const snip = it.snippet && !named ? `<span class="ps">${esc(it.snippet).replace(/\*{2,}([^*]+)\*{2,}/g, '<b>$1</b>')}</span>` : ''
+		return { html: `${icon}<span class="pt"><span class="pn">${unseen(it) ? '<i></i>' : ''}${esc(it.name)}</span>${snip}</span><span class="pw">${esc(placeOf(it))}</span>`, run: () => show(it) }
+	}
+	const command = (c) => ({ html: `<span class="pt"><span class="pn">${esc(c.say)}</span></span>${c.more ? `<span class="pw">${esc(c.more)}</span>` : ''}`, run: c.run })
+	function drawField() {
+		const text = qEl.value.trim()
+		const words = wordsOf(text)
+		const said = (c) => words.every((w) => wordsOf(`${c.say} ${c.also ?? ''}`).some((x) => x.startsWith(w)))
+		let groups
+		if (!text) groups = [['Recent', recent.map(thing)], ['Commands', commands().map(command)]]
+		else {
+			const fits = commands().filter(said)
+			// A command that is named outright comes before what was found. One that only matches comes after.
+			const named = fits.filter((c) => c.say.toLowerCase().startsWith(text.toLowerCase()))
+			groups = [['Commands', named.map((c) => ({ ...command(c), sure: true }))], ['Files and folders', found.items.map(thing)], ['Commands', fits.filter((c) => !named.includes(c)).map(command)]]
+		}
+		groups = groups.filter((g) => g[1].length)
+		if (text && groups.length) groups[0][0] = ''
+		picks = groups.flatMap((g) => g[1])
+		sel = clamp(sel, 0, Math.max(0, picks.length - 1))
+		let n = 0
+		const row = (r) => `<button class="prow" role="option" id="pr${n}" data-row="${n}" aria-selected="${n++ === sel}" tabindex="-1">${r.html}</button>`
+		rowsEl.innerHTML = groups.map(([name, rows]) => (name ? `<div class="grp">${name}</div>` : '') + rows.map(row).join('')).join('') || `<p class="pnone">${pending ? 'Looking…' : `Nothing matches every word of “${esc(text)}”. Try fewer words.`}</p>`
+		qEl.setAttribute('aria-activedescendant', picks.length ? 'pr' + sel : '')
+		const d = root.data
+		const key = (keys, does) => `<span>${keys.map((k) => `<span class="kbd">${k}</span>`).join('')}${does}</span>`
+		$('foot').innerHTML = `<span>${d ? `${plural(d.files, 'file')} · ${size(d.bytes)}` : ''}</span><span class="keys">${key(['↑', '↓'], 'move')}${key(['↵'], 'choose')}${key(['esc'], 'close')}</span>`
+	}
+	function point(i, scroll) {
+		if (!picks.length) return
+		sel = clamp(i, 0, picks.length - 1)
+		for (const r of rowsEl.querySelectorAll('.prow')) r.setAttribute('aria-selected', Number(r.dataset.row) === sel)
+		qEl.setAttribute('aria-activedescendant', 'pr' + sel)
+		if (scroll) $('pr' + sel)?.scrollIntoView({ block: 'nearest' })
+	}
+	function search() {
+		const text = qEl.value.trim()
+		const mine = ++asked
+		if (!text) {
+			pending = null
+			found = { q: '', items: [] }
+			return
+		}
+		pending = new Promise((done) => setTimeout(done, 90)).then(async () => {
+			if (mine !== asked) return
+			const items = await api.get('/api/search?q=' + encodeURIComponent(text)).catch(() => [])
+			if (mine !== asked) return
+			// The relay ranks by what is in a file. Here a name that was typed comes first.
+			const words = wordsOf(text)
+			const rank = (it) => (it.name.toLowerCase().startsWith(text.toLowerCase()) ? 0 : words.every((w) => it.name.toLowerCase().includes(w)) ? 1 : 2)
+			found = { q: text, items: [...items].sort((x, y) => rank(x) - rank(y)) }
+			pending = null
+			if (state.asking) drawField()
+		})
+	}
+	function retype(text) {
+		qEl.value = text
+		sel = 0
+		search()
+		drawField()
+		rowsEl.scrollTop = 0
+	}
+	// Enter takes the first row of what was typed. While the relay's answer to that is on its way
+	// the row may still change, unless it is a command that was named, so Enter waits for it. A row
+	// that was clicked is taken as it is.
+	function choose(i = sel, clicked = false) {
+		const row = picks[i]
+		if (pending && !clicked && !row?.sure) {
+			const at = asked
+			return void pending.then(() => state.asking && at === asked && choose())
+		}
+		if (!row) return
+		closeField()
+		row.run()
+	}
+	function refreshRecent() {
+		return api.get('/api/recent').then(
+			(items) => {
+				recent = items
+				if (state.asking && !qEl.value.trim()) drawField()
+			},
+			() => {},
+		)
+	}
+	function openField(text = '') {
+		if (state.asking || drag || !root.data) return
+		if (state.open) closeViewer()
+		state.asking = true
+		back = document.activeElement
+		$('pal').hidden = $('dim').hidden = false
+		document.body.classList.add('asking')
+		retype(text)
+		qEl.focus()
+		qEl.setSelectionRange(text.length, text.length)
+		refreshRecent()
+	}
+	function closeField() {
+		if (!state.asking) return
+		state.asking = false
+		asked++
+		pending = null
+		$('pal').hidden = $('dim').hidden = true
+		document.body.classList.remove('asking')
+		qEl.blur()
+		if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true })
+		back = null
+	}
+	// Goes to where a thing is. A file is then opened there, out of its card.
+	async function show(it) {
+		if (it.kind === 'folder') return go(it.id)
+		const home = it.parent === root.data.inbox?.id ? 1 : it.parent
+		await go(home)
+		const b = boards.get(home)
+		const there = () => b && find(b, it.id)
+		for (let tries = 0; tries < 3 && !there(); tries++) await load()
+		if (!there()) return toast(`${it.name} is not there any more.`)
+		openViewer(there(), b.nodes.get(it.id) ?? null, b)
+	}
+	qEl.addEventListener('input', () => retype(qEl.value))
+	rowsEl.addEventListener('mousedown', (e) => e.preventDefault()) // the keys stay with the field
+	rowsEl.addEventListener('pointermove', (e) => {
+		const row = e.target.closest('.prow')
+		if (row && Number(row.dataset.row) !== sel) point(Number(row.dataset.row))
+	})
+	rowsEl.addEventListener('click', (e) => {
+		const row = e.target.closest('.prow')
+		if (row) choose(Number(row.dataset.row), true)
+	})
+	$('dim').addEventListener('click', closeField)
+	$('hint').addEventListener('click', () => openField())
+
+	document.addEventListener('keydown', (e) => {
+		const t = e.target
+		if (e.isComposing) return
+		const cmdK = e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey
+		if (state.asking) {
+			if (cmdK || e.key === 'Escape') {
+				e.preventDefault()
+				closeField()
+			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault()
+				point(sel + (e.key === 'ArrowDown' ? 1 : -1), true)
+			} else if (e.key === 'Enter') {
+				e.preventDefault()
+				choose()
+			} else if (e.key === 'Tab') e.preventDefault()
+			return
+		}
+		const typing = t.tagName === 'INPUT'
+		if (typing && t.closest('.card')) {
+			if (e.key === 'Enter' || e.key === 'Escape') {
+				if (e.key === 'Escape') t.value = ''
+				commitName()
+			}
+			return
+		}
+		if (typing) {
+			if (e.key === 'Enter') t.blur()
+			if (e.key === 'Escape') {
+				if (t.classList.contains('title')) t.value = state.open?.name ?? t.value
+				if (t.classList.contains('sname')) t.value = t.defaultValue
+				t.blur()
+			}
+			return
+		}
+		if ($('how').open) return
+		if (cmdK) {
+			e.preventDefault()
+			return openField()
+		}
+		if (e.metaKey || e.ctrlKey || e.altKey) return
+		if (state.open) {
+			if (e.key === 'Escape') closeViewer()
+			else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !t.closest('video, audio')) step(e.key === 'ArrowRight' ? 1 : -1)
+			return
+		}
+		const el = t.classList?.contains('card') ? t : null
+		const cb = el && boardOf(el)
+		const card = cb && find(cb, Number(el.dataset.id))
+		if (e.key === 'Escape') {
+			if (drag) {
+				endDrag(true)
+				press = null
+			} else if (topLayer()) fold()
+			else if (state.deleted) go(1)
+			return
+		}
+		if (card && (e.key === 'Enter' || e.key === ' ')) {
+			e.preventDefault()
+			const open = card.kind === 'folder' && layerAt(cb, card.id)
+			return open && !open.closing ? fold(open) : activate(cb, el)
+		}
+		if (card && (e.key === 'Delete' || e.key === 'Backspace') && !state.deleted) return remove(cb, card.id)
+		if (card && e.key === 'F2' && draggable(cb)) {
+			state.renaming = card.id
+			return render(cb)
+		}
+		const far_ = e.shiftKey ? 420 : 160
+		const move = { ArrowLeft: [far_, 0], ArrowRight: [-far_, 0], ArrowUp: [0, far_], ArrowDown: [0, -far_] }[e.key]
+		if (move) {
+			e.preventDefault()
+			return slide(root, move[0], move[1])
+		}
+		const f = frameOf()
+		if (e.key === '+' || e.key === '=') return zoomTo(root, f.w / 2, f.h / 2, root.V.s.k.to * 1.3, true)
+		if (e.key === '-' || e.key === '_') return zoomTo(root, f.w / 2, f.h / 2, root.V.s.k.to / 1.3, true)
+		// Anything else that is typed is the start of a search: the field opens with it.
+		if (e.key.length !== 1 || e.key === ' ') return
+		e.preventDefault()
+		openField(e.key === '/' ? '' : e.key)
+	})
+	document.addEventListener('focusout', (e) => {
+		if (e.target.tagName === 'INPUT' && e.target.closest('.card') && state.renaming != null) commitName()
+	})
+
+
+	// Adding files. Each goes up in 4 MiB blocks named by their sha256; blocks the relay already
+	// has are not sent again, so the same file is never stored twice.
+
+	const queue = []
+	let running = false
+	const sha256 = async (blob) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('')
+	async function send(file, target, tick) {
+		const blocks = []
+		for (let o = 0; o < file.size; o += BLOCK) blocks.push(await sha256(file.slice(o, o + BLOCK)))
+		const need = new Set((await api.post('/api/blocks/missing', { blocks })).missing)
+		for (let i = 0; i < blocks.length; i++) {
+			if (need.delete(blocks[i])) await reply(await fetch(`/api/blocks/${blocks[i]}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file.slice(i * BLOCK, (i + 1) * BLOCK) }))
+			tick(Math.min(file.size, (i + 1) * BLOCK))
+		}
+		return api.post('/api/commit', { ...target, blocks, replace: true })
+	}
+	async function drain() {
+		if (running) return
+		running = true
+		const tally = { added: 0, updated: 0, same: 0, failed: [] }
+		let done = 0
+		$('progress').hidden = false
+		while (queue.length) {
+			const { file, target } = queue.shift()
+			const total = done + file.size + queue.reduce((n, q) => n + q.file.size, 0)
+			state.note = `Adding ${file.name} (${size(file.size)})${queue.length ? `, ${queue.length} more to go` : ''}`
+			drawChrome()
+			try {
+				const r = await send(file, target, (sent) => ($('progress').firstElementChild.style.width = `${total ? ((done + sent) / total) * 100 : 100}%`))
+				tally[!r.changed ? 'same' : r.created ? 'added' : 'updated']++
+			} catch (e) {
+				tally.failed.push(`${file.name}: ${e.message}`)
+			}
+			done += file.size
+			load()
+		}
+		running = false
+		state.note = ''
+		$('progress').hidden = true
+		$('progress').firstElementChild.style.width = '0'
+		const parts = []
+		if (tally.added) parts.push(`Added ${plural(tally.added, 'file')}`)
+		if (tally.updated) parts.push(`${tally.updated} saved as a new version of a file with the same name`)
+		if (tally.same) parts.push(`${tally.same} already here with the same contents`)
+		if (tally.failed.length) parts.push(`${tally.failed.length} failed: ${tally.failed[0]}`)
+		toast(parts.join('. ') + '.')
+		await load()
+		dealt = null
+	}
+	// Reads a dropped folder, giving each file its path below the folder.
+	async function walk(entry, prefix, out) {
+		if (entry.isFile) {
+			const file = await new Promise((ok, no) => entry.file(ok, no))
+			if (file.name !== '.DS_Store') out.push({ file, rel: prefix + file.name })
+			return
+		}
+		const reader = entry.createReader()
+		for (;;) {
+			const batch = await new Promise((ok, no) => reader.readEntries(ok, no))
+			if (!batch.length) return
+			for (const child of batch) await walk(child, prefix + entry.name + '/', out)
+		}
+	}
+	// units: [{ file }] for loose files and [{ dir, files: [{ file, rel }] }] for dropped folders.
+	// Dropped on a board, they land where they were dropped.
+	async function add(units, into, at) {
+		const places = at ? settle(at.b) : []
+		if (places.length) await api.post('/api/place', { spots: places }).catch((e) => toast(e.message))
+		for (const [n, unit] of units.entries()) {
+			const spot = at ? { x: Math.round(at.x + n * 26), y: Math.round(at.y + n * 26) } : {}
+			if (unit.file) queue.push({ file: unit.file, target: { parent: into.id, name: unit.file.name, ...spot } })
+			else {
+				const made = at ? await api.post('/api/mkdir', { parent: into.id, name: unit.dir, ...spot }).catch(() => null) : null
+				const under = join(into.path, made?.name ?? unit.dir)
+				for (const f of unit.files) queue.push({ file: f.file, target: { path: join(under, f.rel.slice(unit.dir.length + 1)) } })
+			}
+		}
+		if (queue.length) drain()
+	}
+	$('pick').addEventListener('change', (e) => {
+		const b = topBoard()
+		dealt = { left: innerWidth / 2 - 15, top: innerHeight - 70, width: 30 } // they come up from the line at the bottom
+		add([...e.target.files].map((file) => ({ file })), { id: b.id, path: b.data.folder.path })
+		e.target.value = ''
+	})
+	const carriesFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files')
+	function dropZone(e) {
+		const under = document.elementFromPoint(e.clientX, e.clientY)
+		const card = under?.closest('.card')
+		const cb = card && boardOf(card)
+		const folder = cb && find(cb, Number(card.dataset.id))
+		if (folder?.kind === 'folder') return { node: card, into: { id: folder.id, path: join(cb.data.folder.path, folder.name) } }
+		const over = boardOf(under)
+		const b = over?.data && !(over.layer && !over.layer.live) ? over : topBoard()
+		const at = where(b)
+		const [x, y] = unpush(b, (e.clientX - at.left) / at.k - CW / 2, (e.clientY - at.top) / at.k - 70, 200)
+		return { node: b.el, into: { id: b.id, path: b.data.folder.path }, at: { b, x, y } }
+	}
+	function unmarkDrop() {
+		document.querySelectorAll('.dropping, .card.target').forEach((n) => n.classList.remove('dropping', 'target'))
+	}
+	const takesFiles = (e) => carriesFiles(e) && root.data && !special(root) && !state.open
+	window.addEventListener('dragover', (e) => {
+		if (!takesFiles(e)) return
+		e.preventDefault()
+		unmarkDrop()
+		const zone = dropZone(e)
+		zone.node.classList.add(zone.at ? 'dropping' : 'target')
+	})
+	window.addEventListener('dragleave', (e) => {
+		if (!e.relatedTarget) unmarkDrop()
+	})
+	window.addEventListener('drop', async (e) => {
+		if (!takesFiles(e)) return
+		e.preventDefault()
+		unmarkDrop()
+		const zone = dropZone(e)
+		dealt = null
+		// Entries must be read before the first await; the browser empties the drop after that.
+		const entries = [...e.dataTransfer.items].filter((i) => i.kind === 'file').map((i) => i.webkitGetAsEntry?.())
+		const files = [...e.dataTransfer.files]
+		const units = []
+		for (let i = 0; i < files.length; i++) {
+			const entry = entries[i]
+			if (entry?.isDirectory) {
+				const inside = []
+				await walk(entry, '', inside).catch((err) => toast(`Could not read ${entry.name}: ${err.message}`))
+				units.push({ dir: entry.name, files: inside })
+			} else units.push({ file: files[i] })
+		}
+		add(units, zone.into, zone.at)
+	})
+
+	// The relay says when the library changed, so what agents and other windows do shows up at once.
+	let reloadTimer
+	const changed = () => {
+		clearTimeout(reloadTimer)
+		reloadTimer = setTimeout(() => !drag && state.renaming == null && load(), 120)
+	}
+	const events = new EventSource('/api/events')
+	events.onmessage = changed
+	// If the stream is cut, for example by a proxy, look every few seconds instead.
+	setInterval(async () => {
+		if (events.readyState === 1 || !root.data || document.hidden) return
+		const s = await api.get('/api/status').catch(() => null)
+		if (s && s.seq !== root.data.seq) changed()
+	}, 4000)
+	window.addEventListener('resize', () => {
+		if (!root.data) return
+		const [x, y] = bound(root, root.V.s.x.to, root.V.s.y.to, root.V.s.k.to)
+		jump(root.V, { x, y })
+		if (state.open) {
+			place()
+			drawViewer(now(P))
+		}
+	})
+	window.addEventListener('popstate', () => go(Number(location.hash.slice(1)) || 1))
+	load().then(() => {
+		const id = Number(location.hash.slice(1)) || 1
+		if (id !== 1 && root.data) go(id)
+		refreshRecent()
+	})
+}
+</script>
+</body>
+</html>
