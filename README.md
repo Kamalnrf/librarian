@@ -39,7 +39,15 @@ Put any file in. Every version is kept, along with who added it. Your agents get
 | **⌘K searches names and text** | **Dark mode** |
 | ![Searching "dragon" finds a line inside session notes](docs/screenshots/search.jpg) | ![The canvas in dark mode](docs/screenshots/dark.jpg) |
 
-## Download
+## Install
+
+On a Mac or Linux, one command installs the app and the `librarian` command, and connects Claude Code and Amp if you have them:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kamalnrf/librarian/main/install.sh | sh
+```
+
+Run it again to update. On Windows, or to pick a file yourself, use the downloads below.
 
 | | |
 | --- | --- |
@@ -62,7 +70,7 @@ All releases are on the [releases page](https://github.com/kamalnrf/librarian/re
 
 ## Connect an agent
 
-One command:
+The installer already connects Claude Code and Amp. For another agent, or after installing by hand, run:
 
 ```sh
 claude mcp add librarian -- librarian mcp
