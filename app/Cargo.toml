@@ -1,6 +1,6 @@
 [package]
 name = "librarian-app"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 # The binary keeps the package's name. A Mac's disk does not tell `Librarian` from `librarian`,
@@ -10,11 +10,14 @@ edition = "2024"
 dirs = "6"
 futures = "0.3.31"
 gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+hex = "0.4.3"
 librarian = { path = ".." }
 librarian-canvas = { path = "../canvas" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+sha2 = "0.11.1"
 unicode-segmentation = "1.12.0"
+ureq = "3.5.2"
 
 [build-dependencies]
 embed-resource = "3.0.12"

@@ -7,6 +7,7 @@ mod input;
 #[cfg_attr(not(target_os = "macos"), path = "player_elsewhere.rs")]
 mod player;
 mod theme;
+mod update;
 mod view;
 
 use std::{
@@ -22,7 +23,8 @@ use librarian::client::Client;
 
 use crate::{
     theme::Theme,
-    view::{AddFiles, Ask, CloseWindow, ConnectAgent, DeleteSelected, Dismiss, GoUp, Library, NewFolder, OpenInBrowser, Quit, SeeAll, ShowDeleted, Tidy, ZoomIn, ZoomOut},
+    update::Updates,
+    view::{AddFiles, Ask, CheckForUpdates, CloseWindow, ConnectAgent, DeleteSelected, Dismiss, GoUp, Library, NewFolder, OpenInBrowser, Quit, SeeAll, ShowDeleted, Tidy, ZoomIn, ZoomOut},
 };
 
 /// Finds the relay for this data folder, and starts one inside this process when none answers.
@@ -105,6 +107,8 @@ fn menus() -> Vec<Menu> {
         Menu {
             name: "Librarian".into(),
             items: vec![
+                MenuItem::action("Check for Updates…", CheckForUpdates),
+                MenuItem::separator(),
                 MenuItem::action("Connect an Agent…", ConnectAgent),
                 MenuItem::action("Open in Browser", OpenInBrowser),
                 MenuItem::separator(),
@@ -207,6 +211,8 @@ fn main() {
         ]);
         cx.set_menus(menus());
         cx.on_action(|_: &Quit, cx| cx.quit());
+        Updates::init(cx);
+        cx.on_action(|_: &CheckForUpdates, cx| Updates::get(cx).update(cx, |updates, cx| updates.check(true, cx)));
         open_window(&relay, cx);
         cx.activate(true);
     });

@@ -12,7 +12,7 @@ mod field;
 mod viewer;
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
@@ -32,7 +32,7 @@ use librarian_canvas::{
     layout::Win,
     model::{Folder, Item},
     scene::{Dropped, Hit, Place, ROOT, Scene, Zone},
-    spring::Body,
+    spring::{self, Body},
     text,
     view::Frame,
 };
@@ -42,12 +42,13 @@ use serde_json::{Value, json};
 use crate::{
     input::{self, TextInput},
     theme::Theme,
+    update::{Phase, Updates},
 };
 use draw::{Cover, Covers, Doc, Docs};
 
 actions!(
     library,
-    [Quit, CloseWindow, AddFiles, NewFolder, Tidy, SeeAll, ZoomIn, ZoomOut, GoUp, ShowDeleted, Ask, OpenInBrowser, DeleteSelected, Dismiss, ConnectAgent]
+    [Quit, CloseWindow, AddFiles, NewFolder, Tidy, SeeAll, ZoomIn, ZoomOut, GoUp, ShowDeleted, Ask, OpenInBrowser, DeleteSelected, Dismiss, ConnectAgent, CheckForUpdates]
 );
 
 /// A press of the pointer, from when it goes down to when it is let go.
@@ -149,6 +150,17 @@ pub struct Library {
     viewer: Option<viewer::Viewer>,
     /// How to connect an agent is showing.
     how: bool,
+    /// A newer version, as the mark in the corner says it.
+    updates: Entity<Updates>,
+    /// What the mark said when it was last drawn, kept to fade out with once there is nothing to say.
+    mark_said: Option<Phase>,
+    /// The mark's width, how far it is shown, and how far what it says has come in, each from 0
+    /// to 1.
+    mark_w: Body<1>,
+    mark_on: Body<1>,
+    mark_in: Body<1>,
+    /// How wide what the mark says was laid out, when it was last drawn.
+    mark_fits: Rc<Cell<f32>>,
     _work: Vec<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -327,7 +339,9 @@ impl Library {
     pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let ask = cx.new(|cx| TextInput::new("Find a file, go to a folder, or run a command", cx));
         let rename = cx.new(|cx| TextInput::new("Name", cx));
+        let updates = Updates::get(cx);
         let subscriptions = vec![
+            cx.observe(&updates, |_, _, cx| cx.notify()),
             cx.observe_in(&ask, window, |this: &mut Self, _, window, cx| this.typed(window, cx)),
             cx.observe_window_appearance(window, |_, _, cx| cx.notify()),
             // Clicking anywhere else keeps the name that was typed.
@@ -374,6 +388,12 @@ impl Library {
             field: None,
             viewer: None,
             how: false,
+            updates,
+            mark_said: None,
+            mark_w: Body::new([32.], spring::LAYOUT),
+            mark_on: Body::new([0.], spring::OPEN).fine(0, 0.002),
+            mark_in: Body::new([1.], spring::OPEN).fine(0, 0.002),
+            mark_fits: Rc::default(),
             _work: vec![live],
             _subscriptions: subscriptions,
         };
@@ -878,6 +898,7 @@ impl Render for Library {
         let mut moving = self.scene.tick(dt);
         moving |= self.tick_viewer(dt);
         moving |= self.tick_lifts(dt);
+        moving |= self.tick_mark(dt, cx);
         for gone in std::mem::take(&mut self.trash) {
             viewer::forget(gone, window, cx);
         }
@@ -972,6 +993,7 @@ impl Render for Library {
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .child(self.stage(&th, cx))
             .children(self.path(&th, window, cx))
+            .children(self.mark(&th, cx))
             .children(self.line(&th, cx))
             .children(self.viewer_layer(&th, cx))
             .children(self.toast_line(&th, cx))

@@ -49,6 +49,7 @@ enum Command {
     Deleted,
     Library,
     Connect,
+    Update,
 }
 
 #[derive(Clone)]
@@ -103,6 +104,7 @@ impl Library {
             false => (Command::Deleted, "Show deleted", "trash bin restore", String::new()),
         });
         out.push((Command::Connect, "Connect an agent…", "mcp claude", String::new()));
+        out.push((Command::Update, "Check for updates", "new version release upgrade", String::new()));
         out
     }
 
@@ -319,6 +321,7 @@ impl Library {
             Command::SeeAll => self.scene.see_all(),
             Command::Deleted | Command::Library => self.show_deleted(cx),
             Command::Connect => self.how = true,
+            Command::Update => self.updates.update(cx, |updates, cx| updates.check(true, cx)),
         }
         cx.notify();
     }

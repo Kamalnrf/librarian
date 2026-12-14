@@ -47,7 +47,7 @@ On a Mac or Linux, one command installs the app and the `librarian` command, and
 curl -fsSL https://raw.githubusercontent.com/kamalnrf/librarian/main/install.sh | sh
 ```
 
-Run it again to update. On Windows, or to pick a file yourself, use the downloads below.
+Run it again to update. The app also looks for a new release once a day and offers it in its top corner. On Windows, or to pick a file yourself, use the downloads below.
 
 | | |
 | --- | --- |
