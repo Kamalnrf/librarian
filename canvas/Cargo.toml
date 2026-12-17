@@ -1,6 +1,6 @@
 [package]
 name = "librarian-canvas"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 
 # The canvas's rules, with no window: what kind of thing a file is, where things go on a board, how

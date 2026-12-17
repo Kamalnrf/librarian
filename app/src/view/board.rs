@@ -22,6 +22,8 @@ use crate::theme::Theme;
 
 /// How far the pointer moves with the button down before that is more than a click.
 const SLOP: f64 = 5.;
+/// How far down the window the Mac's title bar reaches.
+const TITLE_BAR: f64 = 28.;
 
 impl Library {
     /// The name under a cover, drawn `k` times its size. `board` is the board the card is on; the
@@ -204,12 +206,21 @@ impl Library {
     }
 
     fn pressed(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let (x, y) = xy(event.position);
+        // The top of the canvas lies over the Mac's own title bar, which moves the window when it
+        // is dragged. A press there is the title bar's, so a double-click does what the system is
+        // set to do, zooming the window unless set otherwise, and does not also fold what is open.
+        if cfg!(target_os = "macos") && y < TITLE_BAR && !window.is_fullscreen() {
+            if event.click_count == 2 {
+                window.titlebar_double_click();
+            }
+            return;
+        }
         // Clicking anywhere else keeps the name that was typed.
         self.finish_naming(true, window, cx);
         if !self.focus.is_focused(window) {
             window.focus(&self.focus);
         }
-        let (x, y) = xy(event.position);
         self.scene.touch();
         self.press = Some(Press { at: (x, y), hit: self.scene.hit(x, y), mode: Mode::Still, trail: vec![] });
         cx.notify();

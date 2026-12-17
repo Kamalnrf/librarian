@@ -3518,7 +3518,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "librarian"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "axum",
  "clap",
@@ -3542,7 +3542,7 @@ dependencies = [
 
 [[package]]
 name = "librarian-app"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "core-foundation 0.10.0",
  "core-video",
@@ -3567,7 +3567,7 @@ dependencies = [
 
 [[package]]
 name = "librarian-canvas"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "librarian",
  "serde",
